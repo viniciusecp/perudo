@@ -1,0 +1,151 @@
+// Draws the game's table on a full-screen canvas and runs the roll animation.
+// React tells it the game state; it reports back when the dice land and when
+// the roll is over. It only draws frames while something moves.
+
+import type { PerspectiveCamera, WebGLRenderer } from "three";
+import { ROLL_DURATION_MS, RETURN_TO_CUP_MS, type GameState } from "../game.ts";
+import type { Theme } from "../themes.ts";
+import { impactTime, scenePose, type DiePose, type ScenePose } from "./choreography.ts";
+import { CAMERA_DISTANCE, TableScene, createCamera, createRenderer, frameCamera } from "./tableScene.ts";
+
+/** Reference screen of the design. */
+const DESIGN_WIDTH = 390;
+const DESIGN_HEIGHT = 844;
+/** Where the table center sits on the reference screen. */
+const TABLE_CENTER_Y = 375;
+/** Dice slide to their new places when the end-of-round choice changes. */
+const SLIDE_MS = 260;
+
+export interface Layout {
+  /** Size of the canvas (the whole window). */
+  width: number;
+  height: number;
+  /** The app's column inside the window. */
+  column: { left: number; top: number; width: number; height: number };
+  /** Wide screen: the column is centered on a full-screen background. */
+  wide: boolean;
+}
+
+export interface TableEvents {
+  onRollFinished: () => void;
+  /** Called once per roll when the dice hit the table. */
+  onDiceLand: (diceCount: number) => void;
+}
+
+export class TableRenderer {
+  private readonly renderer: WebGLRenderer;
+  private readonly camera: PerspectiveCamera;
+  private readonly table: TableScene;
+  private state: GameState | null = null;
+  private layout: Layout | null = null;
+  private frame = 0;
+  private landedRoll = -1;
+  private finishedRoll = -1;
+  private shown: ScenePose | null = null;
+  private slide: { from: DiePose[]; start: number } | null = null;
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    theme: Theme,
+    private readonly events: TableEvents,
+  ) {
+    this.renderer = createRenderer(canvas);
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
+    this.camera = createCamera();
+    this.table = new TableScene(theme);
+  }
+
+  setLayout(layout: Layout) {
+    this.layout = layout;
+    this.renderer.setSize(layout.width, layout.height, false);
+    const { column } = layout;
+    const scale = Math.min(column.width / DESIGN_WIDTH, column.height / DESIGN_HEIGHT);
+    frameCamera(this.camera, {
+      width: layout.width,
+      height: layout.height,
+      centerX: column.left + column.width / 2,
+      centerY: column.top + column.height * (TABLE_CENTER_Y / DESIGN_HEIGHT),
+      focal: CAMERA_DISTANCE * scale,
+    });
+    this.redraw();
+  }
+
+  update(state: GameState) {
+    const previous = this.state;
+    this.state = state;
+    const slides =
+      previous && (state.phase === "end" || previous.phase === "end") && state.phase !== "rolling" && this.shown;
+    if (slides && this.shown) this.slide = { from: this.shown.dice, start: performance.now() };
+    else this.slide = null;
+    this.redraw();
+  }
+
+  private redraw() {
+    cancelAnimationFrame(this.frame);
+    this.draw();
+  }
+
+  dispose() {
+    cancelAnimationFrame(this.frame);
+    this.table.dispose();
+    this.renderer.dispose();
+  }
+
+  private draw = () => {
+    this.frame = 0;
+    const state = this.state;
+    if (!state || !this.layout) return;
+    const now = performance.now();
+    let animating = false;
+
+    let time = 0;
+    if (state.phase === "rolling") {
+      time = now - state.rollStartedAt - (state.fromTable ? RETURN_TO_CUP_MS : 0);
+      if (time >= impactTime(0) && this.landedRoll !== state.rollStartedAt) {
+        this.landedRoll = state.rollStartedAt;
+        this.events.onDiceLand(state.diceCount);
+      }
+      if (time >= ROLL_DURATION_MS) {
+        time = ROLL_DURATION_MS;
+        if (this.finishedRoll !== state.rollStartedAt) {
+          this.finishedRoll = state.rollStartedAt;
+          this.events.onRollFinished();
+        }
+      } else {
+        animating = true;
+      }
+    }
+
+    const pose = scenePose({
+      phase: state.phase,
+      time,
+      diceCount: state.phase === "end" ? state.diceCount + state.choice : state.diceCount,
+      roll: state.roll,
+      previousRoll: state.previousRoll,
+      covered: state.covered,
+      wide: this.layout.wide,
+    });
+
+    if (this.slide) {
+      const k = Math.min(1, (now - this.slide.start) / SLIDE_MS);
+      const ease = 1 - Math.pow(1 - k, 3);
+      const from = this.slide.from;
+      pose.dice = pose.dice.map((die, i) =>
+        from[i]
+          ? { ...die, position: from[i].position.clone().lerp(die.position, ease), rotation: from[i].rotation.clone().slerp(die.rotation, ease) }
+          : die,
+      );
+      if (k < 1) animating = true;
+      else this.slide = null;
+    }
+
+    this.shown = pose;
+    this.table.apply(pose, {
+      covered: state.phase === "table" && state.covered,
+      lyingCup: state.phase === "out",
+      palifico: state.palifico,
+    });
+    this.renderer.render(this.table.scene, this.camera);
+    if (animating) this.frame = requestAnimationFrame(this.draw);
+  };
+}
