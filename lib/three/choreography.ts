@@ -15,9 +15,9 @@
 import { Matrix4, Quaternion, Vector3 } from "three";
 import { RETURN_TO_CUP_MS, ROLL_DURATION_MS, type DiceRoll, type Phase } from "../game.ts";
 import { CupPhysics, LID_HEIGHT, type PileDie } from "./cupPhysics.ts";
-import { CUP_HEIGHT, HALF_DIE, type Pose } from "./dimensions.ts";
+import { CUP_DIE_SCALE, CUP_HEIGHT, HALF_DIE, type Pose } from "./dimensions.ts";
 
-export { CUP_FLOOR, CUP_HEIGHT, CUP_WALL, DIE_SIZE, HALF_DIE } from "./dimensions.ts";
+export { CUP_DIE_SCALE, CUP_FLOOR, CUP_HEIGHT, CUP_WALL, DIE_SIZE, HALF_DIE } from "./dimensions.ts";
 export type { Pose } from "./dimensions.ts";
 export type { PileDie } from "./cupPhysics.ts";
 
@@ -54,6 +54,8 @@ type Vec3 = [number, number, number];
 export interface DiePose extends Pose {
   /** Height above resting on the table, used to fade its shadow. */
   lift: number;
+  /** Size relative to a die on the table (smaller in the cup). */
+  scale: number;
 }
 
 export interface SceneInput {
@@ -144,13 +146,16 @@ export function restingSpot(count: number, i: number): Vector3 {
 // ---- Leaving the cup ----
 // Cup-local three.js axes: y runs from the floor to the mouth.
 
-/** Cup-local height used to check that a die's way out up the cup's axis is clear. */
-const EXIT = LID_HEIGHT + Math.sqrt(3) * HALF_DIE + 6;
+/** Half the size of a die while it is in the cup. */
+const CUP_HALF = HALF_DIE * CUP_DIE_SCALE;
 
-/** Half the height of a die turned this way. */
+/** Cup-local height used to check that a die's way out up the cup's axis is clear. */
+const EXIT = LID_HEIGHT + Math.sqrt(3) * CUP_HALF + 6;
+
+/** Half the height of a die in the cup turned this way. */
 function halfHeight(rotation: Quaternion): number {
   const e = new Matrix4().makeRotationFromQuaternion(rotation).elements;
-  return HALF_DIE * (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9]));
+  return CUP_HALF * (Math.abs(e[1]) + Math.abs(e[5]) + Math.abs(e[9]));
 }
 
 /**
@@ -198,8 +203,8 @@ const RELEASE_ORDER: Record<number, Release[]> = {
   ],
 };
 
-/** Separating-axis test for two cubes of half-size `half`. */
-export function diceOverlap(a: Pose, b: Pose, half = HALF_DIE): boolean {
+/** Separating-axis test for two cubes of half-size `half` (and `halfB` for the second, if different). */
+export function diceOverlap(a: Pose, b: Pose, half = HALF_DIE, halfB = half): boolean {
   const axes = (q: Quaternion) =>
     [new Vector3(1, 0, 0), new Vector3(0, 1, 0), new Vector3(0, 0, 1)].map((v) => v.applyQuaternion(q));
   const aAxes = axes(a.rotation);
@@ -213,7 +218,7 @@ export function diceOverlap(a: Pose, b: Pose, half = HALF_DIE): boolean {
   const d = b.position.clone().sub(a.position);
   for (const axis of candidates) {
     const ra = aAxes.reduce((sum, u) => sum + half * Math.abs(u.dot(axis)), 0);
-    const rb = bAxes.reduce((sum, u) => sum + half * Math.abs(u.dot(axis)), 0);
+    const rb = bAxes.reduce((sum, u) => sum + halfB * Math.abs(u.dot(axis)), 0);
     if (Math.abs(d.dot(axis)) > ra + rb) return false;
   }
   return true;
@@ -223,7 +228,7 @@ export function diceOverlap(a: Pose, b: Pose, half = HALF_DIE): boolean {
 function clearAbove(pile: PileDie[], i: number, others: number[]): boolean {
   for (let y = pile[i].position.y; y <= EXIT; y += 6) {
     const moved = { position: pile[i].position.clone().setY(y), rotation: pile[i].rotation };
-    if (others.some((o) => diceOverlap(moved, pile[o]))) return false;
+    if (others.some((o) => diceOverlap(moved, pile[o], CUP_HALF))) return false;
   }
   return true;
 }
@@ -365,7 +370,9 @@ function flightPose(input: SceneInput, t: number, release: Release, rank: number
     .premultiply(spin(rollAxis, -PI * left))
     .multiply(rest);
 
-  const support = supportHeight(rotation);
+  // Grows back to full size in the air, slowly at first while near the rim.
+  const scale = CUP_DIE_SCALE + (1 - CUP_DIE_SCALE) * smooth(u / FIRST_IMPACT);
+  const support = supportHeight(rotation) * scale;
   let y: number;
   if (u < FIRST_IMPACT) {
     // Already moving as it leaves the mouth, so it drops away quickly.
@@ -381,7 +388,7 @@ function flightPose(input: SceneInput, t: number, release: Release, rank: number
     y = support + bounce;
   }
   const position = new Vector3(from.x + (end.x - from.x) * travel, y, from.z + (end.z - from.z) * travel);
-  return { position, rotation, lift: y - support };
+  return { position, rotation, lift: y - support, scale };
 }
 
 /** Sliding out of the tipped cup, straight up its axis until clear of the mouth and the other dice. */
@@ -390,11 +397,11 @@ function slidePose(input: SceneInput, t: number, held: PileDie, rank: number, ex
   const k = clamp01((t - releaseTime(rank, input.diceCount)) / SLIDE_MS);
   const local = held.position.clone();
   local.y += (exitY - local.y) * k * k;
-  return { position: toWorld(cup, local), rotation: then(held.rotation, cup.rotation), lift: 200 };
+  return { position: toWorld(cup, local), rotation: then(held.rotation, cup.rotation), lift: 200, scale: CUP_DIE_SCALE };
 }
 
 function inCup(cup: Pose, held: PileDie): DiePose {
-  return { position: toWorld(cup, held.position), rotation: then(held.rotation, cup.rotation), lift: 200 };
+  return { position: toWorld(cup, held.position), rotation: then(held.rotation, cup.rotation), lift: 200, scale: CUP_DIE_SCALE };
 }
 
 // Back into the cup for the next round (negative times, before the shake).
@@ -452,7 +459,12 @@ function returnPose(input: SceneInput, t: number, die: number, target: PileDie, 
       from.y + (ring.y - from.y) * rise,
       from.z + (ring.z - from.z) * across,
     );
-    return { position, rotation: before.clone().slerp(placeRotation, rise), lift: position.y - HALF_DIE };
+    return {
+      position,
+      rotation: before.clone().slerp(placeRotation, rise),
+      lift: position.y - HALF_DIE,
+      scale: 1 + (CUP_DIE_SCALE - 1) * rise,
+    };
   }
   // Over the cup's mouth, then straight down into its place.
   const k = clamp01((t - drop) / DROP_DURATION);
@@ -463,7 +475,7 @@ function returnPose(input: SceneInput, t: number, die: number, target: PileDie, 
     ring.y + (place.y - ring.y) * fall * fall,
     ring.z + (place.z - ring.z) * across,
   );
-  return { position, rotation: placeRotation, lift: fall > 0 ? 200 : position.y - HALF_DIE };
+  return { position, rotation: placeRotation, lift: fall > 0 ? 200 : position.y - HALF_DIE, scale: CUP_DIE_SCALE };
 }
 
 /**
@@ -478,6 +490,7 @@ export function scenePose(input: SceneInput, pile: PileDie[] | null = null): Sce
     position: restingSpot(count, i),
     rotation: restingRotation(input.roll, i),
     lift: 0,
+    scale: 1,
   }));
   return { cup, dice };
 }

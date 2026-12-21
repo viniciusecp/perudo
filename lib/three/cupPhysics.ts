@@ -8,14 +8,17 @@
 
 import { Body, Box, ContactMaterial, GSSolver, Material, Quaternion as CQuat, Vec3, World } from "cannon-es";
 import { Matrix4, Quaternion, Vector3 } from "three";
-import { CUP_FLOOR, CUP_HEIGHT, CUP_WALL, DIE_SIZE, HALF_DIE, type Pose } from "./dimensions.ts";
+import { CUP_DIE_SCALE, CUP_FLOOR, CUP_HEIGHT, CUP_WALL, DIE_SIZE, HALF_DIE, type Pose } from "./dimensions.ts";
 
 const UNIT = DIE_SIZE;
 /** Real gravity for dice of this size (a 16 mm die drawn 78 px wide). */
 const GRAVITY = 49000 / UNIT;
 const STEP = 1 / 480;
-/** How much of the cup's motion the dice feel (all of it would make them fly about). */
-const SHAKE_FEEL = 0.6;
+/**
+ * How strongly the dice feel the cup's motion. More than the motion drawn, so
+ * they leave the floor and jumble each time the cup changes direction.
+ */
+const SHAKE_FEEL = 1.6;
 
 // The cup's inside, kept a little inside the smallest cup of all styles.
 const BASE_RADIUS = 96 - CUP_WALL - 7;
@@ -30,7 +33,7 @@ export const LID_HEIGHT = CUP_HEIGHT / 2 + 25;
 /** Dice may press a hair into the lid; the lid of the physics sits that much lower. */
 const LID_MARGIN = 3;
 const WALL_SEGMENTS = 32;
-const DIE_HALF = (HALF_DIE + 2.5) / UNIT;
+const DIE_HALF = (HALF_DIE * CUP_DIE_SCALE + 2.5) / UNIT;
 const WALL_THICKNESS = 60;
 
 const toCannon = (v: Vector3) => new Vec3(v.x / UNIT, v.y / UNIT, v.z / UNIT);
@@ -190,7 +193,7 @@ export function settlePile(count: number, random: Random): PileDie[] {
   physics.setLid(true);
   // One at a time, dropped in from just under the hand covering the mouth.
   for (let i = 0; i < count; i += 1) {
-    const local = new Vector3((random() - 0.5) * 50, LID_HEIGHT - HALF_DIE * 1.8, (random() - 0.5) * 50);
+    const local = new Vector3((random() - 0.5) * 50, LID_HEIGHT - HALF_DIE * CUP_DIE_SCALE * 1.8, (random() - 0.5) * 50);
     const rotation = new Quaternion().setFromAxisAngle(
       new Vector3(random() - 0.5, random() - 0.5, random() - 0.5).normalize(),
       random() * Math.PI * 2,

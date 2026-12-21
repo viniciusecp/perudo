@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Quaternion, Vector3 } from "three";
 import {
+  CUP_DIE_SCALE,
   CUP_FLOOR,
   CUP_HEIGHT,
   CUP_WALL,
@@ -80,21 +81,21 @@ test("the cup covers the dice upside down, and lies on its side when out", () =>
  * Dice have rounded corners and edges (radius 8 px or more), so a cube 1 px
  * smaller stands in for them: contact within that is not visible.
  */
-const HALF = HALF_DIE - 1;
+const half = (die: DiePose) => HALF_DIE * die.scale - 1;
 
-/** Points on the surface of a die: corners, edges and faces. */
+/** Points on the surface of a die of half-size 1: corners, edges and faces. */
 const SURFACE: Vector3[] = [];
 for (const x of [-1, -0.5, 0, 0.5, 1])
   for (const y of [-1, -0.5, 0, 0.5, 1])
     for (const z of [-1, -0.5, 0, 0.5, 1])
-      if (Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) === 1) SURFACE.push(new Vector3(x, y, z).multiplyScalar(HALF));
+      if (Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) === 1) SURFACE.push(new Vector3(x, y, z));
 
 function surface(die: DiePose): Vector3[] {
-  return SURFACE.map((p) => p.clone().applyQuaternion(die.rotation).add(die.position));
+  return SURFACE.map((p) => p.clone().multiplyScalar(half(die)).applyQuaternion(die.rotation).add(die.position));
 }
 
 function diceOverlap(a: DiePose, b: DiePose): boolean {
-  return cubesOverlap(a, b, HALF);
+  return cubesOverlap(a, b, half(a), half(b));
 }
 
 // Cup walls, for every style: the tightest inside and the widest outside.
@@ -172,10 +173,10 @@ test("the settled piles lie inside the cup, under the hand covering it, without 
     for (const pile of pilesOf(count)) {
       const cup = { position: new Vector3(), rotation: new Quaternion() };
       pile.forEach((held, i) => {
-        const die = { ...held, lift: 200 };
+        const die = { ...held, lift: 200, scale: CUP_DIE_SCALE };
         assert.equal(cupClash(die, cup), null);
         assert.ok(Math.max(...surface(die).map((p) => p.y)) <= LID_HEIGHT + 0.5);
-        for (let j = i + 1; j < pile.length; j += 1) assert.ok(!diceOverlap(die, { ...pile[j], lift: 200 }));
+        for (let j = i + 1; j < pile.length; j += 1) assert.ok(!diceOverlap(die, { ...pile[j], lift: 200, scale: CUP_DIE_SCALE }));
       });
     }
   }

@@ -483,5 +483,5 @@ const casino: Theme = {
 
 export const THEMES: Record<ThemeId, Theme> = { mono, glass, casino };
 /** Order of the cards on the style screen. */
-export const THEME_ORDER: ThemeId[] = ["mono", "glass", "casino"];
-export const DEFAULT_THEME: ThemeId = "glass";
+export const THEME_ORDER: ThemeId[] = ["casino", "mono", "glass"];
+export const DEFAULT_THEME: ThemeId = "casino";

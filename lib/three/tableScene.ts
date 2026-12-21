@@ -338,8 +338,9 @@ export class TableScene {
       die.visible = true;
       die.position.copy(p.position);
       die.quaternion.copy(p.rotation);
+      die.scale.setScalar(p.scale);
       (die.material as Material[])[ACE_SLOT] = ace;
-      if (p.lift < 150) shadow.place(p.position.x + 5, p.position.z + 8, 0.66 + p.lift / 400, 1 - p.lift / 190);
+      if (p.lift < 150) shadow.place(p.position.x + 5, p.position.z + 8, (0.66 + p.lift / 400) * p.scale, 1 - p.lift / 190);
       else shadow.hide();
     });
 

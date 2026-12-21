@@ -5,7 +5,9 @@ import { writeFileSync } from "node:fs";
 import { Vector3 } from "three";
 import { LID_HEIGHT, settlePile, type PileDie } from "../lib/three/cupPhysics.ts";
 import { diceOverlap } from "../lib/three/choreography.ts";
-import { CUP_FLOOR, CUP_HEIGHT, CUP_WALL, HALF_DIE } from "../lib/three/dimensions.ts";
+import { CUP_DIE_SCALE, CUP_FLOOR, CUP_HEIGHT, CUP_WALL, HALF_DIE } from "../lib/three/dimensions.ts";
+
+const HALF = HALF_DIE * CUP_DIE_SCALE;
 import { THEMES } from "../lib/themes.ts";
 
 // The tightest drawn inside of all styles' cups.
@@ -26,12 +28,12 @@ const round = (v: number) => Math.round(v * 1000) / 1000;
 function valid(pile: PileDie[]): boolean {
   return pile.every((die, i) => {
     const corners = [-1, 1].flatMap((x) =>
-      [-1, 1].flatMap((y) => [-1, 1].map((z) => new Vector3(x, y, z).multiplyScalar(HALF_DIE).applyQuaternion(die.rotation).add(die.position))),
+      [-1, 1].flatMap((y) => [-1, 1].map((z) => new Vector3(x, y, z).multiplyScalar(HALF).applyQuaternion(die.rotation).add(die.position))),
     );
     if (Math.max(...corners.map((c) => c.y)) > LID_HEIGHT) return false;
     if (corners.some((c) => c.y < -CUP_HEIGHT / 2 + CUP_FLOOR)) return false;
     if (corners.some((c) => c.y <= CUP_HEIGHT / 2 && Math.hypot(c.x, c.z) > drawnInside(c.y))) return false;
-    return pile.slice(i + 1).every((other) => !diceOverlap(die, other));
+    return pile.slice(i + 1).every((other) => !diceOverlap(die, other, HALF));
   });
 }
 
