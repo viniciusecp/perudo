@@ -300,8 +300,13 @@ export class TableScene {
   private readonly diceShadows: Blob[] = [];
   private readonly cupShadow: Blob;
   private readonly diceMaterials: DiceMaterials;
+  /** Dice under a see-through cup are faded out, so covered dice stay hidden. */
+  private readonly seeThroughCup: boolean;
+  private readonly diceOpacity: number;
 
   constructor(theme: Theme) {
+    this.seeThroughCup = parseColor(theme.cup.bodyTop).alpha < 1;
+    this.diceOpacity = theme.dice.opacity;
     this.scene.add(createLight());
     this.scene.add(buildTable(theme.table));
 
@@ -327,6 +332,16 @@ export class TableScene {
   /** Moves everything to a pose. `palifico` removes the highlight from the 1. */
   apply(pose: ScenePose, options: { covered: boolean; lyingCup: boolean; palifico: boolean }) {
     const ace = options.palifico ? this.diceMaterials.plainAce : this.diceMaterials.faces[ACE_SLOT];
+    if (this.seeThroughCup) {
+      const fade = pose.diceOpacity ?? 1;
+      for (const material of [...this.diceMaterials.faces, this.diceMaterials.plainAce]) {
+        if (fade < 1 && !material.transparent) {
+          material.transparent = true;
+          material.needsUpdate = true;
+        }
+        material.opacity = this.diceOpacity * fade;
+      }
+    }
     this.dice.forEach((die, i) => {
       const p = pose.dice[i];
       const shadow = this.diceShadows[i];

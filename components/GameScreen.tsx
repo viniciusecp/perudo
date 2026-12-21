@@ -13,6 +13,7 @@ import {
 } from "@/lib/game";
 import type { Theme } from "@/lib/themes";
 import { TableRenderer } from "@/lib/three/tableRenderer";
+import { HoldButton } from "./HoldButton";
 import { BackIcon, EqualsIcon, HelpIcon, MinusIcon, PlusIcon } from "./icons";
 import { RulesSheet } from "./RulesSheet";
 
@@ -95,6 +96,7 @@ export function GameScreen({ theme }: { theme: Theme }) {
 
   const closeRules = useCallback(() => dispatch({ type: "closeRules" }), []);
   const restart = useCallback(() => dispatch({ type: "restart" }), []);
+  const endRound = useCallback(() => dispatch({ type: "endRound" }), []);
 
   const { title, lead } = statusText(state);
   const showsDice = (state.phase === "table" && !state.covered) || state.phase === "end";
@@ -179,9 +181,9 @@ export function GameScreen({ theme }: { theme: Theme }) {
                 <button type="button" className="button light" onClick={() => dispatch({ type: "cover" })}>
                   Tampar
                 </button>
-                <button type="button" className="button dark" onClick={() => dispatch({ type: "endRound" })}>
+                <HoldButton className="button dark" hint="Segure para terminar" onConfirm={endRound}>
                   Terminar rodada
-                </button>
+                </HoldButton>
               </div>
             )}
 

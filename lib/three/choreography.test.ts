@@ -2,6 +2,9 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { Quaternion, Vector3 } from "three";
 import {
+  COVER_MS,
+  UNCOVER_MS,
+  coverPose,
   CUP_DIE_SCALE,
   CUP_FLOOR,
   CUP_HEIGHT,
@@ -166,6 +169,40 @@ test("dice never touch each other, the cup walls or the table during a roll", ()
     }
   }
   assert.deepEqual(problems.slice(0, 20), []);
+});
+
+test("covering and uncovering, the cup never touches the dice and the dice never touch each other", () => {
+  const random = seeded(11);
+  const problems: string[] = [];
+  for (let count = 1; count <= 5; count += 1) {
+    for (let sample = 0; sample < 40; sample += 1) {
+      const scene: SceneInput = { ...input, phase: "table", diceCount: count, roll: randomRoll(random), wide: sample % 2 === 1 };
+      for (const covering of [true, false]) {
+        for (let t = 0; t <= (covering ? COVER_MS : UNCOVER_MS); t += 4) {
+          const pose = coverPose(scene, t, covering);
+          pose.dice.forEach((die, i) => {
+            const lowest = Math.min(...surface(die).map((p) => p.y));
+            if (Math.abs(lowest - 1) > 0.01) problems.push(`${count} dice t=${t}: die ${i} not on the table (${lowest.toFixed(2)})`);
+            const clash = cupClash(die, pose.cup!);
+            if (clash) problems.push(`${count} dice ${covering ? "cover" : "uncover"} t=${t}: die ${i} vs cup: ${clash}`);
+            for (let j = i + 1; j < pose.dice.length; j += 1) {
+              if (diceOverlap(die, pose.dice[j])) problems.push(`${count} dice t=${t}: dice ${i} and ${j} overlap`);
+            }
+          });
+          if (problems.length > 20) break;
+        }
+      }
+    }
+  }
+  assert.deepEqual(problems.slice(0, 20), []);
+});
+
+test("covering ends with the cup standing where the covered cup stands", () => {
+  const scene: SceneInput = { ...input, phase: "table", covered: true };
+  const end = coverPose(scene, COVER_MS, true).cup!;
+  const still = scenePose(scene).cup!;
+  assert.ok(end.position.distanceTo(still.position) < 1e-6);
+  assert.ok(end.rotation.angleTo(still.rotation) < 1e-6);
 });
 
 test("the settled piles lie inside the cup, under the hand covering it, without overlapping", () => {

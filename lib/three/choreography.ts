@@ -75,6 +75,8 @@ export interface SceneInput {
 export interface ScenePose {
   cup: Pose | null;
   dice: DiePose[];
+  /** Dice fade out under a see-through cup as it covers them (1 when not covering). */
+  diceOpacity?: number;
 }
 
 const X: Vec3 = [1, 0, 0];
@@ -304,10 +306,7 @@ export function cupPose(input: SceneInput, t: number): Pose | null {
     const angle = Math.sin(phase + 0.6) * 0.2 * shake - tip * TIP_ANGLE;
     return { position: fromDesign(p as Vec3), rotation: turn(Y, angle) };
   }
-  if (input.phase === "table" && input.covered) {
-    // Upside down over the dice.
-    return { position: fromDesign([0, 42, H / 2]), rotation: turn(X, PI) };
-  }
+  if (input.phase === "table" && input.covered) return coveringCup(0, 0);
   if (input.phase === "out") {
     // Lying on its side, empty.
     return { position: fromDesign([0, 62, 116]), rotation: then(turn(Y, -PI / 2 - 0.12), turn(Z, 0.5)) };
@@ -476,6 +475,88 @@ function returnPose(input: SceneInput, t: number, die: number, target: PileDie, 
     ring.z + (place.z - ring.z) * across,
   );
   return { position, rotation: placeRotation, lift: fall > 0 ? 200 : position.y - HALF_DIE, scale: CUP_DIE_SCALE };
+}
+
+// ---- Covering the dice with the cup, and lifting it off again ----
+// Tapping "Tampar" brings the cup back upside down from the side it left by,
+// while the dice huddle together and shrink, nearest first; then it comes down
+// over them. "Ver meus dados" plays it backwards: the cup lifts,
+// the dice spread back out to their spots and the cup leaves.
+
+export const COVER_MS = 400;
+export const UNCOVER_MS = 370;
+/** The cup is over the dice (covering), or has lifted clear of them (uncovering). */
+const CARRY_MS = 230;
+const LIFT_MS = 140;
+/** Where the upside-down cup stands, in design coordinates. */
+const COVER_X = 0;
+const COVER_Y = 42;
+/** Height of the cup's mouth above the table while it is carried over the dice. */
+const HOVER = 150;
+/** Size of the dice huddled under the cup: small enough for five to fit, whatever way they are turned. */
+const HUDDLE_SCALE = 0.65;
+/** Dice huddle on a ring this wide (by count), 2 px apart at the closest. */
+const HUDDLE_RADIUS: Record<number, number> = { 0: 0, 1: 0, 2: 37, 3: 43, 4: 53, 5: 63 };
+/** Time for all dice to huddle, and for each one. */
+const HUDDLE_MS = 215;
+const HUDDLE_EACH_MS = 140;
+
+function coveringCup(lift: number, side: number): Pose {
+  return { position: fromDesign([COVER_X + side, COVER_Y, CUP_HEIGHT / 2 + lift]), rotation: turn(X, PI) };
+}
+
+/**
+ * A die on the table between its spot and its place under the cup, `t` ms
+ * into huddling. Dice nearer the cup go first, out of the way of the others.
+ */
+function huddledDie(input: SceneInput, die: number, t: number): DiePose {
+  const count = input.diceCount;
+  const center = fromDesign([COVER_X, COVER_Y, 0]);
+  const distance = (i: number) => restingSpot(count, i).distanceTo(center);
+  const rank = Array.from({ length: count }, (_, i) => i)
+    .sort((a, b) => distance(a) - distance(b))
+    .indexOf(die);
+  const stagger = count > 1 ? (HUDDLE_MS - HUDDLE_EACH_MS) / (count - 1) : 0;
+  const huddle = smooth((t - rank * stagger) / HUDDLE_EACH_MS);
+  // Around the cup's center, so each die comes straight in on its own side.
+  const spot = restingSpot(count, die);
+  const fromAngle = Math.atan2(spot.z - center.z, spot.x - center.x);
+  const fromRadius = Math.hypot(spot.z - center.z, spot.x - center.x);
+  let toAngle = ringAngle(count, die, center);
+  toAngle = fromAngle + Math.atan2(Math.sin(toAngle - fromAngle), Math.cos(toAngle - fromAngle));
+  const angle = fromAngle + (toAngle - fromAngle) * huddle;
+  const radius = fromRadius + (HUDDLE_RADIUS[count] - fromRadius) * huddle;
+  const scale = 1 + (HUDDLE_SCALE - 1) * huddle;
+  const rotation = restingRotation(input.roll, die);
+  const position = new Vector3(center.x + Math.cos(angle) * radius, HALF_DIE * scale, center.z + Math.sin(angle) * radius);
+  return { position, rotation, lift: 0, scale };
+}
+
+/** The cup covering the dice (`covering`) or lifting off them, `t` ms after the tap. */
+export function coverPose(input: SceneInput, t: number, covering: boolean): ScenePose {
+  const side = input.wide ? 1000 : 400;
+  const count = input.diceCount;
+  let cup: Pose;
+  /** Time into huddling: uncovering plays it backwards. */
+  let huddle: number;
+  let diceOpacity: number;
+  if (covering) {
+    const carry = 1 - Math.pow(1 - clamp01(t / CARRY_MS), 3);
+    const lower = clamp01((t - CARRY_MS) / (COVER_MS - CARRY_MS));
+    cup = coveringCup(HOVER * (1 - lower * lower), side * (1 - carry));
+    huddle = t;
+    diceOpacity = 1 - smooth((t - CARRY_MS) / (COVER_MS - CARRY_MS));
+  } else {
+    const rise = 1 - Math.pow(1 - clamp01(t / LIFT_MS), 2);
+    const leave = clamp01((t - LIFT_MS) / (UNCOVER_MS - LIFT_MS));
+    cup = coveringCup(HOVER * rise + 60 * leave * leave, side * leave * leave);
+    // Spreading out starts once the cup's mouth is above the dice.
+    const spread = LIFT_MS * 0.78;
+    huddle = HUDDLE_MS * (1 - clamp01((t - spread) / (UNCOVER_MS - spread)));
+    diceOpacity = smooth(t / (LIFT_MS * 0.85));
+  }
+  const dice = Array.from({ length: count }, (_, die) => huddledDie(input, die, huddle));
+  return { cup, dice, diceOpacity };
 }
 
 /**
