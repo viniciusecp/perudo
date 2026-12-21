@@ -1,10 +1,26 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { Vector3 } from "three";
-import { HALF_DIE, restingRotation, restingSpot, scenePose, type SceneInput } from "./choreography.ts";
-import { ROLL_DURATION_MS } from "../game.ts";
+import { Quaternion, Vector3 } from "three";
+import {
+  CUP_FLOOR,
+  CUP_HEIGHT,
+  CUP_WALL,
+  HALF_DIE,
+  RollAnimation,
+  cupPose,
+  diceOverlap as cubesOverlap,
+  restingRotation,
+  restingSpot,
+  scenePose,
+  type DiePose,
+  type SceneInput,
+} from "./choreography.ts";
+import { pilesOf } from "./piles.ts";
+import { LID_HEIGHT } from "./cupPhysics.ts";
+import { RETURN_TO_CUP_MS, ROLL_DURATION_MS, randomRoll, type DiceRoll } from "../game.ts";
+import { THEMES } from "../themes.ts";
 
-const roll = { faces: [1, 2, 3, 4, 5], spins: [10, -20, 0, 25, -5] };
+const roll: DiceRoll = { faces: [1, 2, 3, 4, 5], spins: [10, -20, 0, 25, -5] };
 const input: SceneInput = {
   phase: "rolling",
   time: 0,
@@ -34,25 +50,19 @@ test("each resting rotation turns the rolled face up", () => {
 });
 
 test("at the end of the roll every die rests exactly on its spot and face", () => {
-  const end = scenePose({ ...input, time: ROLL_DURATION_MS });
-  end.dice.forEach((die, i) => {
-    assert.ok(die.position.distanceTo(restingSpot(5, i)) < 1e-6, `die ${i} at ${die.position.toArray()}`);
-    assert.ok(die.rotation.angleTo(restingRotation(roll, i)) < 1e-6);
-    assert.equal(die.lift, 0);
-  });
+  for (let count = 1; count <= 5; count += 1) {
+    const end = new RollAnimation({ ...input, diceCount: count }, pilesOf(count)[0]).poseAt(ROLL_DURATION_MS);
+    end.dice.forEach((die, i) => {
+      assert.ok(die.position.distanceTo(restingSpot(count, i)) < 1e-6, `${count} dice: die ${i} at ${die.position.toArray()}`);
+      assert.ok(die.rotation.angleTo(restingRotation(roll, i)) < 1e-6);
+      assert.equal(die.lift, 0);
+    });
+  }
 });
 
 test("the cup has left the screen when the dice have landed", () => {
-  const end = scenePose({ ...input, time: ROLL_DURATION_MS });
+  const end = new RollAnimation(input, pilesOf(5)[0]).poseAt(ROLL_DURATION_MS);
   assert.ok(end.cup && end.cup.position.x > 500);
-});
-
-test("dice never sink into the table while rolling out", () => {
-  for (let t = 1400; t <= ROLL_DURATION_MS; t += 10) {
-    for (const die of scenePose({ ...input, time: t }).dice) {
-      assert.ok(die.position.y >= HALF_DIE - 1e-6, `t=${t} y=${die.position.y}`);
-    }
-  }
 });
 
 test("the cup covers the dice upside down, and lies on its side when out", () => {
@@ -62,4 +72,145 @@ test("the cup covers the dice upside down, and lies on its side when out", () =>
   const out = scenePose({ ...input, phase: "out", diceCount: 0 });
   assert.equal(out.dice.length, 0);
   assert.ok(out.cup);
+});
+
+// ---- Solid dice: no die passes through another die, the cup or the table ----
+
+/**
+ * Dice have rounded corners and edges (radius 8 px or more), so a cube 1 px
+ * smaller stands in for them: contact within that is not visible.
+ */
+const HALF = HALF_DIE - 1;
+
+/** Points on the surface of a die: corners, edges and faces. */
+const SURFACE: Vector3[] = [];
+for (const x of [-1, -0.5, 0, 0.5, 1])
+  for (const y of [-1, -0.5, 0, 0.5, 1])
+    for (const z of [-1, -0.5, 0, 0.5, 1])
+      if (Math.max(Math.abs(x), Math.abs(y), Math.abs(z)) === 1) SURFACE.push(new Vector3(x, y, z).multiplyScalar(HALF));
+
+function surface(die: DiePose): Vector3[] {
+  return SURFACE.map((p) => p.clone().applyQuaternion(die.rotation).add(die.position));
+}
+
+function diceOverlap(a: DiePose, b: DiePose): boolean {
+  return cubesOverlap(a, b, HALF);
+}
+
+// Cup walls, for every style: the tightest inside and the widest outside.
+const cups = Object.values(THEMES).map((theme) => theme.cup);
+const along = (y: number) => (y + CUP_HEIGHT / 2) / CUP_HEIGHT;
+const innerRadius = (y: number) =>
+  Math.min(...cups.map((c) => c.base - CUP_WALL + (c.mouth - c.base) * along(y))) - 0.6;
+const outerRadius = (y: number) => Math.max(...cups.map((c) => c.base + (c.mouth - c.base) * along(y)));
+const FLOOR = -CUP_HEIGHT / 2 + CUP_FLOOR;
+
+/** Describes how a die sits relative to the cup, or null if it is fine. */
+function cupClash(die: DiePose, cup: { position: Vector3; rotation: Quaternion }): string | null {
+  const toLocal = cup.rotation.clone().invert();
+  let inside = false;
+  let besideOrBelow = false;
+  for (const point of surface(die)) {
+    const p = point.sub(cup.position).applyQuaternion(toLocal);
+    const r = Math.hypot(p.x, p.z);
+    if (p.y > CUP_HEIGHT / 2) continue; // above the mouth
+    if (p.y < -CUP_HEIGHT / 2) {
+      besideOrBelow = true;
+      continue;
+    }
+    if (r > outerRadius(p.y)) besideOrBelow = true;
+    else if (r < innerRadius(p.y) && p.y > FLOOR) inside = true;
+    else return `point in the wall at y=${p.y.toFixed(1)} r=${r.toFixed(1)}`;
+  }
+  return inside && besideOrBelow ? "die crosses the wall" : null;
+}
+
+function seeded(seed: number) {
+  return () => {
+    seed = (seed * 1664525 + 1013904223) % 4294967296;
+    return seed / 4294967296;
+  };
+}
+
+test("dice never touch each other, the cup walls or the table during a roll", () => {
+  const random = seeded(7);
+  const problems: string[] = [];
+  for (let count = 1; count <= 5; count += 1) {
+    const piles = pilesOf(count);
+    // COLLISION_SAMPLES=100 npm test checks many more rolls.
+    for (let sample = 0; sample < Number(process.env.COLLISION_SAMPLES ?? 8); sample += 1) {
+      const scene: SceneInput = {
+        ...input,
+        diceCount: count,
+        roll: randomRoll(random),
+        previousRoll: randomRoll(random),
+        wide: sample % 2 === 1,
+        fromTable: sample % 4 < 2,
+      };
+      const animation = new RollAnimation(scene, piles[sample % piles.length]);
+      for (let t = scene.fromTable ? -RETURN_TO_CUP_MS : 0; t <= ROLL_DURATION_MS; t += 4) {
+        const pose = animation.poseAt(t);
+        const cup = cupPose(scene, t)!;
+        pose.dice.forEach((die, i) => {
+          const lowest = Math.min(...surface(die).map((p) => p.y));
+          if (lowest < -0.01) problems.push(`${count} dice t=${t}: die ${i} sinks into the table (${lowest.toFixed(2)})`);
+          const clash = cupClash(die, cup);
+          if (clash) problems.push(`${count} dice t=${t}: die ${i} vs cup: ${clash}`);
+          for (let j = i + 1; j < pose.dice.length; j += 1) {
+            if (diceOverlap(die, pose.dice[j])) problems.push(`${count} dice t=${t}: dice ${i} and ${j} overlap`);
+          }
+        });
+        if (problems.length > 20) break;
+      }
+    }
+  }
+  assert.deepEqual(problems.slice(0, 20), []);
+});
+
+test("the settled piles lie inside the cup, under the hand covering it, without overlapping", () => {
+  for (let count = 1; count <= 5; count += 1) {
+    for (const pile of pilesOf(count)) {
+      const cup = { position: new Vector3(), rotation: new Quaternion() };
+      pile.forEach((held, i) => {
+        const die = { ...held, lift: 200 };
+        assert.equal(cupClash(die, cup), null);
+        assert.ok(Math.max(...surface(die).map((p) => p.y)) <= LID_HEIGHT + 0.5);
+        for (let j = i + 1; j < pile.length; j += 1) assert.ok(!diceOverlap(die, { ...pile[j], lift: 200 }));
+      });
+    }
+  }
+});
+
+test("all dice are inside the cup from the end of their way back until it tips", () => {
+  for (let count = 1; count <= 5; count += 1) {
+    const scene: SceneInput = { ...input, diceCount: count, previousRoll: roll, fromTable: true };
+    const animation = new RollAnimation(scene, pilesOf(count)[3]);
+    for (let t = -20; t <= 1200; t += 10) {
+      const cup = cupPose(scene, t)!;
+      const toLocal = cup.rotation.clone().invert();
+      animation.poseAt(t).dice.forEach((die, i) => {
+        const p = die.position.clone().sub(cup.position).applyQuaternion(toLocal);
+        const inside = Math.hypot(p.x, p.z) < innerRadius(p.y) && p.y > FLOOR && p.y < CUP_HEIGHT;
+        assert.ok(inside, `${count} dice t=${t}: die ${i} is not in the cup (${p.toArray().map((v) => v.toFixed(0))})`);
+      });
+    }
+  }
+});
+
+test("dice land on the table, not outside it", () => {
+  const halfTable = Math.min(...Object.values(THEMES).map((theme) => theme.table.size / 2));
+  for (let count = 1; count <= 5; count += 1) {
+    const animation = new RollAnimation({ ...input, diceCount: count }, pilesOf(count)[1]);
+    for (let t = 0; t <= ROLL_DURATION_MS; t += 4) {
+      if (t < 1400) {
+        animation.poseAt(t);
+        continue;
+      }
+      for (const die of animation.poseAt(t).dice) {
+        if (die.lift > 1) continue; // still in the air
+        const edge = Math.max(Math.abs(die.position.x), Math.abs(die.position.z)) + HALF_DIE;
+        assert.ok(edge <= halfTable, `${count} dice t=${t}: die touches down at ${die.position.toArray()}`);
+      }
+    }
+  }
 });

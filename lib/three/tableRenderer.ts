@@ -5,7 +5,8 @@
 import type { PerspectiveCamera, WebGLRenderer } from "three";
 import { ROLL_DURATION_MS, RETURN_TO_CUP_MS, type GameState } from "../game.ts";
 import type { Theme } from "../themes.ts";
-import { impactTime, scenePose, type DiePose, type ScenePose } from "./choreography.ts";
+import { FIRST_IMPACT_MS, RollAnimation, scenePose, type DiePose, type PileDie, type SceneInput, type ScenePose } from "./choreography.ts";
+import { pickPile } from "./piles.ts";
 import { CAMERA_DISTANCE, TableScene, createCamera, createRenderer, frameCamera } from "./tableScene.ts";
 
 /** Reference screen of the design. */
@@ -43,6 +44,10 @@ export class TableRenderer {
   private finishedRoll = -1;
   private shown: ScenePose | null = null;
   private slide: { from: DiePose[]; start: number } | null = null;
+  /** How the dice lie in the cup before the first shake of a game. */
+  private pile: PileDie[] | null = null;
+  /** The roll being animated, made once per roll (its physics only runs forward). */
+  private roll: { startedAt: number; animation: RollAnimation } | null = null;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -101,7 +106,7 @@ export class TableRenderer {
     let time = 0;
     if (state.phase === "rolling") {
       time = now - state.rollStartedAt - (state.fromTable ? RETURN_TO_CUP_MS : 0);
-      if (time >= impactTime(0) && this.landedRoll !== state.rollStartedAt) {
+      if (time >= FIRST_IMPACT_MS && this.landedRoll !== state.rollStartedAt) {
         this.landedRoll = state.rollStartedAt;
         this.events.onDiceLand(state.diceCount);
       }
@@ -116,7 +121,7 @@ export class TableRenderer {
       }
     }
 
-    const pose = scenePose({
+    const input: SceneInput = {
       phase: state.phase,
       time,
       diceCount: state.phase === "end" ? state.diceCount + state.choice : state.diceCount,
@@ -124,7 +129,21 @@ export class TableRenderer {
       previousRoll: state.previousRoll,
       covered: state.covered,
       wide: this.layout.wide,
-    });
+      fromTable: state.fromTable,
+    };
+    if (state.phase === "ready" && this.pile?.length !== state.diceCount) this.pile = pickPile(state.diceCount);
+    let pose: ScenePose;
+    if (state.phase === "rolling") {
+      if (this.roll?.startedAt !== state.rollStartedAt) {
+        // From the table the dice drop into a fresh jumbled pile; otherwise they start as shown in the cup.
+        const pile = state.fromTable || !this.pile ? pickPile(state.diceCount) : this.pile;
+        this.roll = { startedAt: state.rollStartedAt, animation: new RollAnimation(input, pile) };
+        this.pile = null;
+      }
+      pose = this.roll.animation.poseAt(time);
+    } else {
+      pose = scenePose(input, this.pile);
+    }
 
     if (this.slide) {
       const k = Math.min(1, (now - this.slide.start) / SLIDE_MS);

@@ -25,12 +25,10 @@ import {
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { MAX_DICE } from "../game.ts";
 import type { CupTheme, DiceTheme, TableTheme, Theme } from "../themes.ts";
-import { CUP_HEIGHT, DIE_SIZE, type ScenePose } from "./choreography.ts";
-import { canvasTexture, createLight, flatMaterial, litMaterial, parseColor, shadedMaterial } from "./materials.ts";
+import { CUP_FLOOR, CUP_HEIGHT, CUP_WALL, DIE_SIZE, type ScenePose } from "./choreography.ts";
+import { canvasTexture, createLight, cupWallMaterial, flatMaterial, litMaterial, parseColor, shadedMaterial } from "./materials.ts";
 
 const TABLE_THICKNESS = 22;
-const CUP_WALL = 4;
-const CUP_FLOOR = 6;
 /** Cup walls darken to this share of their color when facing away from the light. */
 const CUP_SHADE = 0.7;
 /** The design's camera: tilted 32° from looking straight down, 1000 px away. */
@@ -137,44 +135,37 @@ function buildCup(theme: CupTheme): Group {
   const group = new Group();
   const H = CUP_HEIGHT;
   const radiusAt = (y: number) => theme.base + ((theme.mouth - theme.base) * (y + H / 2)) / H;
-  const lathe = (from: number, to: number, inset = 0) =>
-    new LatheGeometry([new Vector2(radiusAt(from) - inset, from), new Vector2(radiusAt(to) - inset, to)], theme.segments);
+  const lathe = (from: number, to: number) =>
+    new LatheGeometry([new Vector2(radiusAt(from), from), new Vector2(radiusAt(to), to)], theme.segments);
   const transparent = parseColor(theme.bodyTop).alpha < 1;
 
-  // Outer wall, with a vertical gradient (top color at the rim side).
+  // One shell for the wall: body gradient with the bands at the top (v = 1 is the rim).
   const bandsHeight = theme.bands.reduce((sum, band) => sum + band.height, 0);
-  const gradient = canvasTexture(4, 64, (ctx) => {
-    const g = ctx.createLinearGradient(0, 0, 0, 64);
+  const size = 512;
+  const wall = canvasTexture(4, size, (ctx) => {
+    const g = ctx.createLinearGradient(0, 0, 0, size);
     g.addColorStop(0, theme.bodyTop);
     g.addColorStop(1, theme.bodyBottom);
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 4, 64);
+    ctx.fillRect(0, 0, 4, size);
+    let y = 0;
+    for (const band of theme.bands) {
+      const h = (band.height / H) * size;
+      ctx.clearRect(0, y, 4, h);
+      ctx.fillStyle = band.color;
+      ctx.fillRect(0, y, 4, h);
+      y += h;
+    }
   });
-  const top = parseColor(theme.bodyTop).color;
-  const body = litMaterial({
-    lit: theme.bodyTop,
-    dark: `rgb(${top.r * 255 * CUP_SHADE}, ${top.g * 255 * CUP_SHADE}, ${top.b * 255 * CUP_SHADE})`,
-    map: gradient,
-    side: DoubleSide,
-    opacity: 1, // the gradient texture already carries the alpha
-  });
-  add(group, lathe(-H / 2, H / 2 - bandsHeight), body, transparent);
+  const shell = new Mesh(lathe(-H / 2, H / 2), cupWallMaterial(wall, theme.inside, 1 - bandsHeight / H, transparent));
+  shell.renderOrder = 3;
+  group.add(shell);
 
-  // Bands around the mouth, from the rim down.
-  let y = H / 2;
-  for (const band of theme.bands) {
-    add(group, lathe(y - band.height, y), shadedMaterial(band.color, CUP_SHADE), transparent);
-    y -= band.height;
-  }
-
-  // Rim, inside wall and both floors.
+  // Rim and both floors.
   const rim = new RingGeometry(theme.mouth - CUP_WALL, theme.mouth, theme.segments);
   rim.rotateX(-Math.PI / 2);
   rim.translate(0, H / 2, 0);
   add(group, rim, flatMaterial(theme.bands[0]?.color ?? theme.bodyTop, DoubleSide), transparent);
-
-  const inside = litMaterial({ lit: theme.inside.lit, dark: theme.inside.dark, side: DoubleSide });
-  add(group, lathe(-H / 2 + CUP_FLOOR, H / 2, CUP_WALL), inside, transparent);
 
   const innerFloor = new CircleGeometry(theme.base - CUP_WALL, theme.segments);
   innerFloor.rotateX(-Math.PI / 2);
@@ -246,10 +237,14 @@ function buildDiceMaterials(theme: DiceTheme): DiceMaterials {
       map: faceTexture(value, theme, highlightAce),
       opacity: theme.opacity,
     });
+  // Translucent dice show their far faces (and pips) through the near ones, as in the design.
+  const translucent = theme.opacity < 1;
   const faces = FACE_ORDER.map((value) => make(value));
-  for (const material of faces) material.transparent = theme.opacity < 1;
   const plainAce = make(1, false);
-  plainAce.transparent = theme.opacity < 1;
+  for (const material of [...faces, plainAce]) {
+    material.transparent = translucent;
+    if (translucent) material.side = DoubleSide;
+  }
   return { faces, plainAce };
 }
 

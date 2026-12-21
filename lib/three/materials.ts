@@ -11,6 +11,8 @@ import {
   FrontSide,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  ShaderMaterial,
+  Vector4,
   type Side,
   type Texture,
 } from "three";
@@ -104,4 +106,78 @@ export function canvasTexture(width: number, height: number, paint: (ctx: Canvas
   canvas.height = height;
   paint(canvas.getContext("2d")!);
   return new CanvasTexture(canvas);
+}
+
+const CUP_VERTEX = /* glsl */ `
+  varying vec2 vUv;
+  varying vec3 vNormal;
+  varying vec3 vWorld;
+  void main() {
+    vUv = uv;
+    vNormal = normalize(mat3(modelMatrix) * normal);
+    vec4 world = modelMatrix * vec4(position, 1.0);
+    vWorld = world.xyz;
+    gl_Position = projectionMatrix * viewMatrix * world;
+  }
+`;
+
+const CUP_FRAGMENT = /* glsl */ `
+  uniform sampler2D wall;
+  uniform vec3 light;
+  uniform vec4 insideLit;
+  uniform vec4 insideDark;
+  uniform float bandsStart;
+  varying vec2 vUv;
+  varying vec3 vNormal;
+  varying vec3 vWorld;
+
+  float lightOn(vec3 n) { return dot(n, light) / ${UP_FACING.toFixed(2)}; }
+
+  void main() {
+    vec3 n = normalize(vNormal);
+    bool outside = dot(n, cameraPosition - vWorld) > 0.0;
+    vec4 base = texture2D(wall, vUv);
+    if (!outside) {
+      // The inside of the cup, with the bands around the mouth showing through.
+      n = -n;
+      if (vUv.y < bandsStart) base = mix(insideDark, insideLit, clamp(0.35 + lightOn(n) * 0.5, 0.0, 1.0));
+      gl_FragColor = base;
+      return;
+    }
+    // Outside: a black veil on the side facing away from the light, a white
+    // one on the side facing it (the design's shading of the cup).
+    float k = lightOn(n) * 0.75 + 0.35;
+    float veil = k < 1.0 ? min(0.55, (1.0 - k) * 0.45) : min(0.3, (k - 1.0) * 0.35);
+    vec3 tone = k < 1.0 ? vec3(0.0) : vec3(1.0);
+    float alpha = veil + base.a * (1.0 - veil);
+    vec3 color = (tone * veil + base.rgb * base.a * (1.0 - veil)) / max(alpha, 1e-4);
+    gl_FragColor = vec4(color, alpha);
+  }
+`;
+
+/**
+ * The cup's wall as one shell, shaded like the design: the outside shows
+ * `wall` (body gradient and bands) darkened away from the light; the inside
+ * shows the inside colors. Translucent walls also get more solid on their
+ * shaded side, which is what makes a glass cup read as a cup.
+ */
+export function cupWallMaterial(wall: Texture, inside: { lit: string; dark: string }, bandsStart: number, transparent: boolean) {
+  const toVector = (css: string) => {
+    const { color, alpha } = parseColor(css);
+    return new Vector4(color.r, color.g, color.b, alpha);
+  };
+  return new ShaderMaterial({
+    vertexShader: CUP_VERTEX,
+    fragmentShader: CUP_FRAGMENT,
+    uniforms: {
+      wall: { value: wall },
+      light: { value: fromDesign(LIGHT) },
+      insideLit: { value: toVector(inside.lit) },
+      insideDark: { value: toVector(inside.dark) },
+      bandsStart: { value: bandsStart },
+    },
+    side: DoubleSide,
+    transparent,
+    depthWrite: !transparent,
+  });
 }

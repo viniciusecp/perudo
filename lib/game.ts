@@ -4,7 +4,7 @@
 export const MAX_DICE = 5;
 export const ROLL_DURATION_MS = 2640;
 /** Extra time at the start of a roll when the dice first go back into the cup. */
-export const RETURN_TO_CUP_MS = 420;
+export const RETURN_TO_CUP_MS = 900;
 
 export type Phase = "ready" | "rolling" | "table" | "end" | "out";
 export type Choice = -1 | 0 | 1;
