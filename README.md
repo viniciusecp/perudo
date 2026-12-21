@@ -34,3 +34,5 @@ O service worker (uso offline) só é registrado no build de produção.
 - `components/`: telas em React (escolha de estilo, jogo, regras).
 - `public/sw.js` e `app/manifest.ts`: PWA.
 - `scripts/generate-icons.mjs`: gera os ícones PNG (precisa do Google Chrome).
+- `scripts/generate-thumbnails.mjs`: gera as imagens da tela de estilos com a cena 3D do jogo (precisa do Google Chrome). Rode de novo ao mudar o visual de um estilo.
+- `scripts/generate-piles.ts`: gera as posições dos dados parados no copo. Rode de novo ao mudar a física do copo.

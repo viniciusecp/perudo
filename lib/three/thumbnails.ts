@@ -1,5 +1,6 @@
-// Small pictures of each style's table for the style screen, drawn once with
-// the same 3D scene as the game.
+// Small pictures of each style's table for the style screen, drawn with the
+// same 3D scene as the game. scripts/generate-thumbnails.mjs runs this and
+// saves the pictures to public/styles, so the app ships them ready-made.
 
 import { createGame } from "../game.ts";
 import type { Theme, ThemeId } from "../themes.ts";
@@ -9,7 +10,11 @@ import { CAMERA_DISTANCE, TableScene, createCamera, createRenderer, frameCamera 
 /** Part of the 390 x 844 game screen shown in a thumbnail (as in the design). */
 const CROP = { x: 31.6, y: 215.8, width: 294.7, height: 294.7 };
 
-export function renderThumbnails(themes: Theme[], sizePx: number): Partial<Record<ThemeId, string>> {
+export function renderThumbnails(
+  themes: Theme[],
+  sizePx: number,
+  type = "image/png",
+): Partial<Record<ThemeId, string>> {
   const canvas = document.createElement("canvas");
   const renderer = createRenderer(canvas, true);
   renderer.setPixelRatio(1);
@@ -34,7 +39,7 @@ export function renderThumbnails(themes: Theme[], sizePx: number): Partial<Recor
     table.apply(pose, { covered: false, lyingCup: false, palifico: false });
     renderer.clear();
     renderer.render(table.scene, camera);
-    pictures[theme.id] = canvas.toDataURL("image/png");
+    pictures[theme.id] = canvas.toDataURL(type, 0.92);
     table.dispose();
   }
   renderer.dispose();
