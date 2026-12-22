@@ -3,6 +3,7 @@
 // the roll is over. It only draws frames while something moves.
 
 import type { PerspectiveCamera, WebGLRenderer } from "three";
+import { prefersReducedMotion } from "../device.ts";
 import type { GameState } from "../game.ts";
 import type { Theme } from "../themes.ts";
 import { COVER_MS, FIRST_IMPACT_MS, RETURN_TO_CUP_MS, ROLL_DURATION_MS, RollAnimation, UNCOVER_MS, coverPose, scenePose, type DiePose, type PileDie, type SceneInput, type ScenePose } from "./choreography.ts";
@@ -105,7 +106,7 @@ export class TableRenderer {
     if (slides && this.shown) this.slide = { from: this.shown.dice, start: performance.now() };
     else this.slide = null;
     const coverChanged = previous?.phase === "table" && state.phase === "table" && previous.covered !== state.covered;
-    const reducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const reducedMotion = prefersReducedMotion();
     if (coverChanged && !reducedMotion) this.cover = { start: performance.now(), covering: state.covered };
     else if (state.phase !== "table") this.cover = null;
     this.redraw();

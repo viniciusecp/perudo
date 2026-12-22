@@ -40,6 +40,8 @@ O service worker (uso offline) só é registrado no build de produção.
 - `lib/three/choreography.ts`: posição do copo e dos dados em cada momento da animação.
 - `lib/three/tableScene.ts` e `tableRenderer.ts`: a cena 3D e o desenho na tela.
 - `app/error.tsx`: a tela que aparece se o app quebrar, com a saída para uma nova partida.
+- `hooks/useTableRenderer.ts`: liga a mesa 3D ao jogo. `hooks/useWakeLock.ts`: mantém a tela acesa.
+- `lib/device.ts`: vibração e preferência por menos movimento.
 - `components/`: telas em React (escolha de estilo, jogo, regras, correção e a mesa 2D).
 - `e2e/`: testes das telas.
 - `public/sw.js` e `app/manifest.ts`: PWA.

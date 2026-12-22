@@ -1,6 +1,9 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type Dispatch } from "react";
+import { useCallback, useState, type Dispatch } from "react";
+import { useTableRenderer } from "@/hooks/useTableRenderer";
+import { useWakeLock } from "@/hooks/useWakeLock";
+import { prefersReducedMotion, vibrateForDice } from "@/lib/device";
 import {
   correctableChoice,
   diceAfterChoice,
@@ -11,27 +14,12 @@ import {
 } from "@/lib/game";
 import { shakeLabel, statusText } from "@/lib/gameText";
 import type { Theme } from "@/lib/themes";
-import { TableRenderer } from "@/lib/three/tableRenderer";
 import { CorrectionSheet } from "./CorrectionSheet";
 import { DiceChoices } from "./DiceChoices";
 import { FlatTable } from "./FlatTable";
 import { HoldButton } from "./HoldButton";
 import { BackIcon, HelpIcon } from "./icons";
 import { RulesSheet } from "./RulesSheet";
-import { useWakeLock } from "./useWakeLock";
-
-const WIDE_SCREEN = "(min-width: 600px)";
-const REDUCED_MOTION = "(prefers-reduced-motion: reduce)";
-/** How long the cup shakes when there is no 3D animation. */
-const FLAT_ROLL_MS = 900;
-
-/** One short buzz per die as they hit the table (Android only; iPhone has no web vibration). */
-function vibrateForDice(count: number) {
-  if (typeof navigator === "undefined" || !("vibrate" in navigator)) return;
-  const pattern: number[] = [];
-  for (let i = 0; i < count; i += 1) pattern.push(18, 37);
-  navigator.vibrate(pattern);
-}
 
 interface GameScreenProps {
   theme: Theme;
@@ -41,71 +29,13 @@ interface GameScreenProps {
 }
 
 export function GameScreen({ theme, state, dispatch, onChangeStyle }: GameScreenProps) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const area = useRef<HTMLDivElement>(null);
-  const table = useRef<TableRenderer | null>(null);
-  /** The device can draw in 3D; otherwise the table is a flat drawing. */
-  const [drawable, setDrawable] = useState(true);
+  const { canvas, area, drawable } = useTableRenderer(theme, state, dispatch);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [correcting, setCorrecting] = useState(false);
   useWakeLock();
 
-  // The 3D table: one renderer per style, fitted to the free area of the screen.
-  useEffect(() => {
-    if (!canvas.current || !area.current) return;
-    let renderer: TableRenderer;
-    try {
-      renderer = new TableRenderer(canvas.current, theme, {
-        onRollFinished: () => dispatch({ type: "rollFinished" }),
-        onDiceLand: vibrateForDice,
-        onDrawable: setDrawable,
-      });
-    } catch {
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- only trying on the real canvas tells
-      setDrawable(false);
-      return;
-    }
-    table.current = renderer;
-
-    const wide = window.matchMedia(WIDE_SCREEN);
-    const measure = () => {
-      const box = area.current!.getBoundingClientRect();
-      renderer.setLayout({
-        width: window.innerWidth,
-        height: window.innerHeight,
-        area: { left: box.left, top: box.top, width: box.width, height: box.height },
-        wide: wide.matches,
-      });
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(area.current);
-    window.addEventListener("resize", measure);
-    return () => {
-      observer.disconnect();
-      window.removeEventListener("resize", measure);
-      renderer.dispose();
-      table.current = null;
-    };
-  }, [theme, dispatch]);
-
-  useEffect(() => {
-    table.current?.update(state);
-  }, [state, theme]);
-
-  // Without a 3D table to say when the dice land, a timer does.
-  const rolledWithout3D = state.phase === "rolling" && !drawable;
-  useEffect(() => {
-    if (!rolledWithout3D || table.current) return;
-    const timer = window.setTimeout(() => {
-      vibrateForDice(state.diceCount);
-      dispatch({ type: "rollFinished" });
-    }, FLAT_ROLL_MS);
-    return () => window.clearTimeout(timer);
-  }, [rolledWithout3D, state.diceCount, dispatch]);
-
   const shake = useCallback(() => {
-    const reducedMotion = window.matchMedia(REDUCED_MOTION).matches;
+    const reducedMotion = prefersReducedMotion();
     const leaving = state.phase === "end" && diceAfterChoice(state) === 0;
     dispatch({ type: "shake", roll: randomRoll(), now: performance.now(), reducedMotion });
     if (reducedMotion && !leaving) vibrateForDice(1);

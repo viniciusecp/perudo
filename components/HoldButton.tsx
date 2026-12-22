@@ -6,6 +6,7 @@
 // Space/Enter held on a keyboard.
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { vibrate } from "@/lib/device";
 
 const HOLD_MS = 2000;
 /** How long "hold to confirm" stays on the button after a tap that was too short. */
@@ -48,7 +49,7 @@ export function HoldButton({ className, hint, onConfirm, children }: HoldButtonP
     timer.current = window.setTimeout(() => {
       held.current = false;
       setHolding(false);
-      if ("vibrate" in navigator) navigator.vibrate(20);
+      vibrate(20);
       confirm.current();
     }, HOLD_MS);
   };
