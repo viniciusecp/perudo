@@ -9,21 +9,24 @@ import { COVER_MS, FIRST_IMPACT_MS, RollAnimation, UNCOVER_MS, coverPose, sceneP
 import { pickPile } from "./piles.ts";
 import { CAMERA_DISTANCE, TableScene, createCamera, createRenderer, frameCamera } from "./tableScene.ts";
 
-/** Reference screen of the design. */
-const DESIGN_WIDTH = 390;
-const DESIGN_HEIGHT = 844;
-/** Where the table center sits on the reference screen. */
-const TABLE_CENTER_Y = 375;
-/** Dice slide to their new places when the end-of-round choice changes. */
+/** Free area for the table on the design's 390 x 844 screen, between the text and the buttons... */
+const DESIGN_AREA_WIDTH = 342;
+const DESIGN_AREA_HEIGHT = 476;
+/** ...where the table center sits in it... */
+const DESIGN_CENTER_Y = 199;
+/** ...and the room the cup and the dice need above and below that center. */
+const ROOM_ABOVE = 180;
+const ROOM_BELOW = 155;
+/** Dice slide to their new places when their number changes. */
 const SLIDE_MS = 260;
 
 export interface Layout {
   /** Size of the canvas (the whole window). */
   width: number;
   height: number;
-  /** The app's column inside the window. */
-  column: { left: number; top: number; width: number; height: number };
-  /** Wide screen: the column is centered on a full-screen background. */
+  /** Where the cup and the dice must fit, inside the window. */
+  area: { left: number; top: number; width: number; height: number };
+  /** Wide screen: the cup comes from and leaves to further away. */
   wide: boolean;
 }
 
@@ -31,6 +34,8 @@ export interface TableEvents {
   onRollFinished: () => void;
   /** Called once per roll when the dice hit the table. */
   onDiceLand: (diceCount: number) => void;
+  /** The device dropped the 3D drawing (as phones do to save memory), or gave it back. */
+  onDrawable: (drawable: boolean) => void;
 }
 
 export class TableRenderer {
@@ -52,7 +57,7 @@ export class TableRenderer {
   private roll: { startedAt: number; animation: RollAnimation } | null = null;
 
   constructor(
-    canvas: HTMLCanvasElement,
+    private readonly canvas: HTMLCanvasElement,
     theme: Theme,
     private readonly events: TableEvents,
   ) {
@@ -60,18 +65,31 @@ export class TableRenderer {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2.5));
     this.camera = createCamera();
     this.table = new TableScene(theme);
+    // After three.js's own listeners, which rebuild what it had on the GPU.
+    canvas.addEventListener("webglcontextlost", this.onLost);
+    canvas.addEventListener("webglcontextrestored", this.onRestored);
   }
+
+  private onLost = () => this.events.onDrawable(false);
+
+  private onRestored = () => {
+    this.redraw();
+    this.events.onDrawable(true);
+  };
 
   setLayout(layout: Layout) {
     this.layout = layout;
     this.renderer.setSize(layout.width, layout.height, false);
-    const { column } = layout;
-    const scale = Math.min(column.width / DESIGN_WIDTH, column.height / DESIGN_HEIGHT);
+    const { area } = layout;
+    const scale = Math.min(area.width / DESIGN_AREA_WIDTH, area.height / (ROOM_ABOVE + ROOM_BELOW));
+    // Leftover height is split above and below as in the design.
+    const spare = area.height - (ROOM_ABOVE + ROOM_BELOW) * scale;
+    const spareAbove = (DESIGN_CENTER_Y - ROOM_ABOVE) / (DESIGN_AREA_HEIGHT - ROOM_ABOVE - ROOM_BELOW);
     frameCamera(this.camera, {
       width: layout.width,
       height: layout.height,
-      centerX: column.left + column.width / 2,
-      centerY: column.top + column.height * (TABLE_CENTER_Y / DESIGN_HEIGHT),
+      centerX: area.left + area.width / 2,
+      centerY: area.top + ROOM_ABOVE * scale + spare * spareAbove,
       focal: CAMERA_DISTANCE * scale,
     });
     this.redraw();
@@ -80,8 +98,10 @@ export class TableRenderer {
   update(state: GameState) {
     const previous = this.state;
     this.state = state;
+    const corrected =
+      previous?.phase === "table" && state.phase === "table" && !state.covered && previous.diceCount !== state.diceCount;
     const slides =
-      previous && (state.phase === "end" || previous.phase === "end") && state.phase !== "rolling" && this.shown;
+      previous && (state.phase === "end" || previous.phase === "end" || corrected) && state.phase !== "rolling" && this.shown;
     if (slides && this.shown) this.slide = { from: this.shown.dice, start: performance.now() };
     else this.slide = null;
     const coverChanged = previous?.phase === "table" && state.phase === "table" && previous.covered !== state.covered;
@@ -98,6 +118,8 @@ export class TableRenderer {
 
   dispose() {
     cancelAnimationFrame(this.frame);
+    this.canvas.removeEventListener("webglcontextlost", this.onLost);
+    this.canvas.removeEventListener("webglcontextrestored", this.onRestored);
     this.table.dispose();
     this.renderer.dispose();
   }

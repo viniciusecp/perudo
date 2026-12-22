@@ -20,6 +20,8 @@ export interface GameState {
   phase: Phase;
   diceCount: number;
   round: number;
+  /** Dice held in the previous round, to correct a wrong choice; null in the first round. */
+  previousCount: number | null;
   /** End-of-round decision: lose one, keep, or gain one die. */
   choice: Choice;
   covered: boolean;
@@ -43,6 +45,8 @@ export type GameAction =
   | { type: "endRound" }
   | { type: "backToHand" }
   | { type: "choose"; choice: Choice }
+  | { type: "correct"; choice: Choice }
+  | { type: "returnFromOut" }
   | { type: "restart" }
   | { type: "openRules" }
   | { type: "closeRules" };
@@ -54,6 +58,7 @@ export function createGame(): GameState {
     phase: "ready",
     diceCount: MAX_DICE,
     round: 1,
+    previousCount: null,
     choice: 0,
     covered: false,
     palifico: false,
@@ -78,8 +83,10 @@ export function diceAfterChoice(state: GameState): number {
   return state.phase === "end" ? state.diceCount + state.choice : state.diceCount;
 }
 
-export function canGainDie(state: GameState): boolean {
-  return state.diceCount < MAX_DICE;
+/** The choice made at the end of the previous round, while it can still be corrected. */
+export function correctableChoice(state: GameState): Choice | null {
+  if (state.phase !== "table" || state.previousCount === null) return null;
+  return (state.diceCount - state.previousCount) as Choice;
 }
 
 /**
@@ -98,13 +105,22 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       const fromTable = state.phase === "end";
       const diceCount = diceAfterChoice(state);
       if (diceCount <= 0) {
-        return { ...state, phase: "out", diceCount: 0, choice: 0, covered: false, palifico: false };
+        return {
+          ...state,
+          phase: "out",
+          previousCount: state.diceCount,
+          diceCount: 0,
+          choice: 0,
+          covered: false,
+          palifico: false,
+        };
       }
       return {
         ...state,
         phase: action.reducedMotion ? "table" : "rolling",
         diceCount,
         round: fromTable ? state.round + 1 : state.round,
+        previousCount: fromTable ? state.diceCount : null,
         choice: 0,
         covered: false,
         palifico: fromTable && isPalifico(state.diceCount, diceCount),
@@ -126,8 +142,19 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return state.phase === "end" ? { ...state, phase: "table", choice: 0 } : state;
     case "choose":
       if (state.phase !== "end") return state;
-      if (action.choice === 1 && !canGainDie(state)) return state;
+      if (action.choice === 1 && state.diceCount >= MAX_DICE) return state;
       return { ...state, choice: action.choice };
+    case "correct": {
+      // Only the number of dice changes, never what was rolled, so correcting
+      // can't be used to get a better hand.
+      if (correctableChoice(state) === null || state.previousCount === null) return state;
+      const diceCount = state.previousCount + action.choice;
+      if (diceCount < 1 || diceCount > MAX_DICE) return state;
+      return { ...state, diceCount, palifico: isPalifico(state.previousCount, diceCount) };
+    }
+    case "returnFromOut":
+      if (state.phase !== "out" || state.previousCount === null) return state;
+      return { ...state, phase: "end", diceCount: state.previousCount, previousCount: null };
     case "restart":
       return createGame();
     case "openRules":

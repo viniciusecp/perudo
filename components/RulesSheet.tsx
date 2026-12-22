@@ -1,10 +1,11 @@
 "use client";
 
-import { useEffect } from "react";
-import { CloseIcon } from "./icons";
+import { HoldButton } from "./HoldButton";
+import { Sheet } from "./Sheet";
 
 interface RulesSheetProps {
   onClose: () => void;
+  onChangeStyle: () => void;
   onRestart: () => void;
 }
 
@@ -27,49 +28,24 @@ const RULES = [
   },
 ];
 
-/**
- * Bottom sheet with the rules and "Recomeçar partida". It is a plain overlay
- * rather than a native <dialog> so the glass style can blur the table behind
- * it; the caller makes the rest of the screen inert while it is open.
- */
-export function RulesSheet({ onClose, onRestart }: RulesSheetProps) {
-  useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      opener?.focus();
-    };
-  }, [onClose]);
-
+/** The rules, plus the actions for the whole game: change its style or start over. */
+export function RulesSheet({ onClose, onChangeStyle, onRestart }: RulesSheetProps) {
   return (
-    <div
-      className="veil"
-      onClick={(event) => {
-        // A tap on the veil around the sheet closes it.
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <section className="sheet" role="dialog" aria-modal="true" aria-labelledby="rules-title">
-        <div className="sheet-header">
-          <h2 id="rules-title">Como se joga</h2>
-          <button type="button" className="icon-button end" aria-label="Fechar regras" onClick={onClose} autoFocus>
-            <CloseIcon />
-          </button>
+    <Sheet title="Como se joga" closeLabel="Fechar regras" onClose={onClose}>
+      {RULES.map((rule) => (
+        <div key={rule.title}>
+          <h3>{rule.title}</h3>
+          <p>{rule.text}</p>
         </div>
-        {RULES.map((rule) => (
-          <div key={rule.title}>
-            <h3>{rule.title}</h3>
-            <p>{rule.text}</p>
-          </div>
-        ))}
-        <button type="button" className="restart" onClick={onRestart}>
-          Recomeçar partida
+      ))}
+      <div className="sheet-actions">
+        <button type="button" className="sheet-button" onClick={onChangeStyle}>
+          Trocar estilo
         </button>
-      </section>
-    </div>
+        <HoldButton className="sheet-button" hint="Segure para recomeçar" onConfirm={onRestart}>
+          Recomeçar partida
+        </HoldButton>
+      </div>
+    </Sheet>
   );
 }

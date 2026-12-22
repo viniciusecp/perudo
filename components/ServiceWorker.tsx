@@ -17,7 +17,7 @@ export function ServiceWorker() {
           .getEntriesByType("resource")
           .map((entry) => entry.name)
           .filter((url) => url.startsWith(location.origin));
-        registration.active?.postMessage({ type: "cache-urls", urls: ["/", ...urls] });
+        registration.active?.postMessage({ type: "cache-urls", urls });
       })
       .catch(() => {
         // The game works the same without offline support.

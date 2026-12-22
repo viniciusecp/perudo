@@ -6,13 +6,15 @@ import { CheckIcon } from "./icons";
 
 interface StylePickerProps {
   selected: ThemeId;
+  /** Changing the style in the middle of a game, instead of starting one. */
+  playing: boolean;
   onSelect: (id: ThemeId) => void;
   onPlay: () => void;
 }
 
 const THUMBNAIL_SIZE = 112;
 
-export function StylePicker({ selected, onSelect, onPlay }: StylePickerProps) {
+export function StylePicker({ selected, playing, onSelect, onPlay }: StylePickerProps) {
   return (
     <div className="frame">
       <div className="column picker">
@@ -55,7 +57,7 @@ export function StylePicker({ selected, onSelect, onPlay }: StylePickerProps) {
           })}
         </div>
         <button type="button" className="button primary" onClick={onPlay}>
-          Jogar com {THEMES[selected].name}
+          {playing ? "Continuar" : "Jogar"} com {THEMES[selected].name}
         </button>
       </div>
     </div>

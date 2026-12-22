@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  correctableChoice,
   createGame,
   gameReducer,
   isPalifico,
@@ -109,4 +110,41 @@ test("the shake button is idle while rolling", () => {
   const rolling = shake(createGame());
   assert.equal(shake(rolling), rolling);
   assert.equal(shakeLabel(rolling), "Chacoalhando…");
+});
+
+test("correcting the last choice changes the dice count but never the roll", () => {
+  let game = gameReducer(shake(playRound(createGame(), -1)), { type: "rollFinished" });
+  assert.equal(correctableChoice(game), -1);
+  const before = game.roll;
+  game = gameReducer(game, { type: "correct", choice: 0 });
+  assert.equal(game.diceCount, 5);
+  assert.equal(game.round, 2);
+  assert.equal(game.roll, before);
+  assert.equal(correctableChoice(game), 0);
+  assert.equal(gameReducer(game, { type: "correct", choice: 1 }), game); // never more than 5
+});
+
+test("correcting follows the palifico rule", () => {
+  let game = gameReducer(shake(playRound({ ...createGame(), diceCount: 2 }, 0)), { type: "rollFinished" });
+  game = gameReducer(game, { type: "correct", choice: -1 });
+  assert.equal(game.palifico, true);
+  game = gameReducer(game, { type: "correct", choice: 0 });
+  assert.equal(game.palifico, false);
+});
+
+test("there is nothing to correct in the first round, nor down to no dice", () => {
+  const first = gameReducer(shake(createGame()), { type: "rollFinished" });
+  assert.equal(correctableChoice(first), null);
+  assert.equal(gameReducer(first, { type: "correct", choice: -1 }), first);
+  const last = gameReducer(shake(playRound({ ...createGame(), diceCount: 1 }, 0)), { type: "rollFinished" });
+  assert.equal(gameReducer(last, { type: "correct", choice: -1 }), last);
+});
+
+test("leaving the game by mistake can be undone", () => {
+  const out = shake(playRound({ ...createGame(), diceCount: 1, round: 7 }, -1));
+  const back = gameReducer(out, { type: "returnFromOut" });
+  assert.equal(back.phase, "end");
+  assert.equal(back.diceCount, 1);
+  assert.equal(back.round, 7);
+  assert.equal(back.choice, 0);
 });

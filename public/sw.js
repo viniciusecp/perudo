@@ -1,11 +1,38 @@
 // Offline support for the Perudo PWA.
-// - Pages: network first, so updates arrive; the cached copy when offline.
+// - The page: network first, so updates arrive; the cached copy when offline,
+//   when the server fails, or when the network takes too long.
 // - Built files (/_next/static, fonts, icons): cache first; their names change on every build.
 
-const CACHE = "perudo-v1";
+const CACHE = "perudo-v2";
+/** How long the network may take to answer before the cached page opens instead. */
+const PAGE_TIMEOUT_MS = 2000;
+
+/**
+ * Keeps a new copy of the page, but only a good one and only after every file
+ * it needs is kept too: an old page that opens beats a new one that doesn't.
+ */
+async function keepPage(response) {
+  if (!response.ok) throw new Error(`Page answered ${response.status}`);
+  const cache = await caches.open(CACHE);
+  const html = await response.clone().text();
+  const files = new Set([...html.matchAll(/(?:src|href)="(\/_next\/static\/[^"]+)"/g)].map((match) => match[1]));
+  await Promise.all([...files].map(async (file) => (await cache.match(file)) || cache.add(file)));
+  await cache.put("/", response);
+}
+
+async function openPage(event) {
+  const cached = await caches.match("/");
+  const fromNetwork = fetch(event.request);
+  // Goes on after the cached page opens, so the update is there next time.
+  event.waitUntil(fromNetwork.then((response) => keepPage(response.clone())).catch(() => undefined));
+  if (!cached) return fromNetwork;
+  const timeout = new Promise((resolve) => setTimeout(resolve, PAGE_TIMEOUT_MS));
+  const response = await Promise.race([fromNetwork.catch(() => undefined), timeout]);
+  return response && response.status < 500 ? response : cached;
+}
 
 self.addEventListener("install", (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.add("/")));
+  event.waitUntil(fetch("/").then(keepPage));
   self.skipWaiting();
 });
 
@@ -34,15 +61,8 @@ self.addEventListener("fetch", (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (request.mode === "navigate") {
-    event.respondWith(
-      fetch(request)
-        .then((response) => {
-          const copy = response.clone();
-          caches.open(CACHE).then((cache) => cache.put("/", copy));
-          return response;
-        })
-        .catch(() => caches.match("/")),
-    );
+    // Other addresses (there are none in the app) go straight to the network.
+    if (url.pathname === "/") event.respondWith(openPage(event));
     return;
   }
 

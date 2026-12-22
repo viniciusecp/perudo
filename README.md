@@ -9,7 +9,8 @@ Feito com Next.js 16 e three.js, a partir do design "Perudo: telas" do Claude De
 ```bash
 npm install
 npm run dev     # desenvolvimento em http://localhost:3000
-npm test        # regras do jogo e animação
+npm test        # regras do jogo, partida salva e animação
+npm run test:e2e  # telas, no build de produção (precisa do Google Chrome)
 npm run lint
 npm run build && npm start
 ```
@@ -18,8 +19,12 @@ O service worker (uso offline) só é registrado no build de produção.
 
 ## Decisões
 
-- Nada é salvo no aparelho: recarregar a página volta para a escolha de estilo com uma partida nova.
-- Sem tela de carregamento: o app abre direto na escolha de estilo (tudo é baixado de uma vez, cerca de 340 KB).
+- A partida em andamento fica salva no aparelho (localStorage), sem prazo: ao reabrir, ela continua de onde parou, com os dados tampados. O sorteio é salvo no toque em "Chacoalhar", então recarregar não sorteia de novo. Sem partida, só o estilo é lembrado.
+- "Corrigir dados" conserta a escolha da rodada passada sem mudar os números sorteados.
+- Sem 3D (aparelho que não suporta ou que descartou o desenho), a mesa aparece em 2D.
+- A tela do celular fica acesa durante todo o jogo, mesmo com os dados tampados. Se o aparelho recusar (bateria fraca, por exemplo), ela apaga normalmente.
+- Com rede ruim, o app abre a cópia salva depois de 2 segundos.
+- Sem tela de carregamento: o app abre direto na escolha de estilo ou na partida salva (tudo é baixado de uma vez, cerca de 340 KB).
 - Três estilos: Mono redondo, Vidro líquido e Cassino noturno.
 - Palifico só na rodada em que o jogador passa a ter 1 dado. Ficar com 1 dado nas rodadas seguintes não repete; ganhar dados e voltar a 1 repete.
 - Vibração quando os dados caem (Android; o iPhone não permite vibração pela web). Sem som.
@@ -28,11 +33,14 @@ O service worker (uso offline) só é registrado no build de produção.
 ## Onde está cada coisa
 
 - `lib/game.ts`: estado e regras do jogo.
+- `lib/savedGame.ts`: a partida salva no aparelho.
 - `lib/themes.ts`: os três estilos (cores, fontes, mesa, copo, dados).
 - `lib/three/choreography.ts`: posição do copo e dos dados em cada momento da animação.
 - `lib/three/tableScene.ts` e `tableRenderer.ts`: a cena 3D e o desenho na tela.
-- `components/`: telas em React (escolha de estilo, jogo, regras).
+- `components/`: telas em React (escolha de estilo, jogo, regras, correção e a mesa 2D).
+- `e2e/`: testes das telas.
 - `public/sw.js` e `app/manifest.ts`: PWA.
 - `scripts/generate-icons.mjs`: gera os ícones PNG (precisa do Google Chrome).
 - `scripts/generate-thumbnails.mjs`: gera as imagens da tela de estilos com a cena 3D do jogo (precisa do Google Chrome). Rode de novo ao mudar o visual de um estilo.
+- `scripts/generate-share-image.mjs`: gera a imagem que aparece ao compartilhar o link (precisa do Google Chrome). Rode depois do anterior ao mudar o Cassino noturno. O endereço da imagem vem do domínio de produção na Vercel; em outra hospedagem, defina `metadataBase` em `app/layout.tsx`.
 - `scripts/generate-piles.ts`: gera as posições dos dados parados no copo. Rode de novo ao mudar a física do copo.

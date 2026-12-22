@@ -24,6 +24,7 @@ import {
 } from "three";
 import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { MAX_DICE } from "../game.ts";
+import { PIPS } from "../pips.ts";
 import type { CupTheme, DiceTheme, TableTheme, Theme } from "../themes.ts";
 import { CUP_FLOOR, CUP_HEIGHT, CUP_WALL, DIE_SIZE, type ScenePose } from "./choreography.ts";
 import { canvasTexture, createLight, cupWallMaterial, flatMaterial, litMaterial, parseColor, shadedMaterial } from "./materials.ts";
@@ -191,18 +192,6 @@ function add(group: Group, geometry: BufferGeometry, material: Material, transpa
 
 // ---- Dice ----
 
-// Pip centers on a 78 px face, as in the design.
-const A = 19 / 78;
-const B = 39 / 78;
-const C = 59 / 78;
-const PIPS: Record<number, [number, number][]> = {
-  1: [[B, B]],
-  2: [[C, A], [A, C]],
-  3: [[C, A], [B, B], [A, C]],
-  4: [[A, A], [C, A], [A, C], [C, C]],
-  5: [[A, A], [C, A], [B, B], [A, C], [C, C]],
-  6: [[A, A], [C, A], [A, B], [C, B], [A, C], [C, C]],
-};
 /** Face values in the order of a box geometry's sides: +x, -x, +y, -y, +z, -z. */
 const FACE_ORDER = [2, 5, 1, 6, 4, 3];
 const ACE_SLOT = FACE_ORDER.indexOf(1);
