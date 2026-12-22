@@ -4,6 +4,18 @@ O copo de Perudo no celular. Cada jogador usa o próprio celular como copo: chac
 
 Feito com Next.js 16 e three.js, a partir do design "Perudo: telas" do Claude Design.
 
+## Telas
+
+| Espie seus dados | Tampe | Tire, mantenha ou ponha um dado |
+| :-: | :-: | :-: |
+| <img src="docs/screenshots/casino.jpg" width="240" alt="Sua mão: cinco dados sobre a mesa de feltro verde"> | <img src="docs/screenshots/covered.jpg" width="240" alt="Dados tampados pelo copo de couro"> | <img src="docs/screenshots/round-end.jpg" width="240" alt="Fim da rodada, com as opções de tirar um dado, manter ou pôr um"> |
+
+Três estilos para escolher:
+
+| Escolha do estilo | Mono redondo | Vidro líquido |
+| :-: | :-: | :-: |
+| <img src="docs/screenshots/styles.jpg" width="240" alt="Tela de escolha entre os três estilos"> | <img src="docs/screenshots/mono.jpg" width="240" alt="Sua mão no estilo Mono redondo, em branco e preto"> | <img src="docs/screenshots/glass.jpg" width="240" alt="Sua mão no estilo Vidro líquido, com dados de vidro"> |
+
 ## Comandos
 
 ```bash
@@ -48,4 +60,5 @@ O service worker (uso offline) só é registrado no build de produção.
 - `scripts/generate-icons.mjs`: gera os ícones PNG (precisa do Google Chrome).
 - `scripts/generate-thumbnails.mjs`: gera as imagens da tela de estilos com a cena 3D do jogo, desenhada por `scripts/thumbnails.ts` (precisa do Google Chrome). Rode de novo ao mudar o visual de um estilo.
 - `scripts/generate-share-image.mjs`: gera a imagem que aparece ao compartilhar o link (precisa do Google Chrome). Rode depois do anterior ao mudar o Cassino noturno. O endereço da imagem vem do domínio de produção na Vercel; em outra hospedagem, defina `metadataBase` em `app/layout.tsx`.
+- `scripts/generate-screenshots.ts`: tira os prints deste README, em `docs/screenshots/` (precisa do Google Chrome e de um `npx next build` antes). Rode de novo ao mudar o visual das telas.
 - `scripts/generate-piles.ts`: gera as posições dos dados parados no copo. Rode de novo ao mudar a física do copo.
