@@ -2,10 +2,10 @@
 // same 3D scene as the game. scripts/generate-thumbnails.mjs runs this and
 // saves the pictures to public/styles, so the app ships them ready-made.
 
-import { createGame } from "../game.ts";
-import type { Theme, ThemeId } from "../themes.ts";
-import { scenePose } from "./choreography.ts";
-import { CAMERA_DISTANCE, TableScene, createCamera, createRenderer, frameCamera } from "./tableScene.ts";
+import { createGame } from "../lib/game.ts";
+import type { Theme, ThemeId } from "../lib/themes.ts";
+import { scenePose } from "../lib/three/choreography.ts";
+import { CAMERA_DISTANCE, TableScene, createCamera, createRenderer, frameCamera } from "../lib/three/tableScene.ts";
 
 /** Part of the 390 x 844 game screen shown in a thumbnail (as in the design). */
 const CROP = { x: 31.6, y: 215.8, width: 294.7, height: 294.7 };

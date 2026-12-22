@@ -33,14 +33,17 @@ O service worker (uso offline) só é registrado no build de produção.
 ## Onde está cada coisa
 
 - `lib/game.ts`: estado e regras do jogo.
+- `lib/gameText.ts`: o que a tela do jogo diz em cada momento.
 - `lib/savedGame.ts`: a partida salva no aparelho.
-- `lib/themes.ts`: os três estilos (cores, fontes, mesa, copo, dados).
+- `lib/themes.ts`: os três estilos (cores, fontes, mesa, copo, dados). `components/themeVariables.ts` leva essas cores para o `app/globals.css`.
+- `lib/appInfo.ts`: nome, descrição e cor do app, usados na página e no PWA.
 - `lib/three/choreography.ts`: posição do copo e dos dados em cada momento da animação.
 - `lib/three/tableScene.ts` e `tableRenderer.ts`: a cena 3D e o desenho na tela.
+- `app/error.tsx`: a tela que aparece se o app quebrar, com a saída para uma nova partida.
 - `components/`: telas em React (escolha de estilo, jogo, regras, correção e a mesa 2D).
 - `e2e/`: testes das telas.
 - `public/sw.js` e `app/manifest.ts`: PWA.
 - `scripts/generate-icons.mjs`: gera os ícones PNG (precisa do Google Chrome).
-- `scripts/generate-thumbnails.mjs`: gera as imagens da tela de estilos com a cena 3D do jogo (precisa do Google Chrome). Rode de novo ao mudar o visual de um estilo.
+- `scripts/generate-thumbnails.mjs`: gera as imagens da tela de estilos com a cena 3D do jogo, desenhada por `scripts/thumbnails.ts` (precisa do Google Chrome). Rode de novo ao mudar o visual de um estilo.
 - `scripts/generate-share-image.mjs`: gera a imagem que aparece ao compartilhar o link (precisa do Google Chrome). Rode depois do anterior ao mudar o Cassino noturno. O endereço da imagem vem do domínio de produção na Vercel; em outra hospedagem, defina `metadataBase` em `app/layout.tsx`.
 - `scripts/generate-piles.ts`: gera as posições dos dados parados no copo. Rode de novo ao mudar a física do copo.

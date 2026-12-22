@@ -2,9 +2,6 @@
 // table, so the app only tracks this player's dice.
 
 export const MAX_DICE = 5;
-export const ROLL_DURATION_MS = 2640;
-/** Extra time at the start of a roll when the dice first go back into the cup. */
-export const RETURN_TO_CUP_MS = 900;
 
 export type Phase = "ready" | "rolling" | "table" | "end" | "out";
 export type Choice = -1 | 0 | 1;
@@ -34,7 +31,6 @@ export interface GameState {
   fromTable: boolean;
   /** performance.now() when the current roll animation started. */
   rollStartedAt: number;
-  rulesOpen: boolean;
 }
 
 export type GameAction =
@@ -47,9 +43,7 @@ export type GameAction =
   | { type: "choose"; choice: Choice }
   | { type: "correct"; choice: Choice }
   | { type: "returnFromOut" }
-  | { type: "restart" }
-  | { type: "openRules" }
-  | { type: "closeRules" };
+  | { type: "restart" };
 
 const FIRST_ROLL: DiceRoll = { faces: [3, 1, 5, 3, 6], spins: [-14, 9, 21, 12, -18] };
 
@@ -66,7 +60,6 @@ export function createGame(): GameState {
     previousRoll: null,
     fromTable: false,
     rollStartedAt: 0,
-    rulesOpen: false,
   };
 }
 
@@ -157,19 +150,5 @@ export function gameReducer(state: GameState, action: GameAction): GameState {
       return { ...state, phase: "end", diceCount: state.previousCount, previousCount: null };
     case "restart":
       return createGame();
-    case "openRules":
-      return { ...state, rulesOpen: true };
-    case "closeRules":
-      return { ...state, rulesOpen: false };
   }
-}
-
-/** Label of the main button, in Portuguese as shown on screen. */
-export function shakeLabel(state: GameState): string {
-  if (state.phase === "rolling") return "Chacoalhando…";
-  if (state.phase === "ready") return "Chacoalhar";
-  const total = diceAfterChoice(state);
-  if (total === 0) return "Sair da partida";
-  if (total === 1) return "Chacoalhar 1 dado";
-  return `Chacoalhar ${total} dados`;
 }

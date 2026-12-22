@@ -1,7 +1,7 @@
 // Sizes shared by the 3D scene, the animation and the physics, in pixels of
 // the design's 390 x 844 screen.
 
-import type { Quaternion, Vector3 } from "three";
+import { Vector3, type Quaternion } from "three";
 
 export const DIE_SIZE = 78;
 export const HALF_DIE = DIE_SIZE / 2;
@@ -18,4 +18,11 @@ export const CUP_DIE_SCALE = 0.75;
 export interface Pose {
   position: Vector3;
   rotation: Quaternion;
+}
+
+export type Vec3 = [number, number, number];
+
+/** Design coordinates (z up) to three.js coordinates (y up); see choreography.ts. */
+export function fromDesign([x, y, z]: Vec3): Vector3 {
+  return new Vector3(x, z, y);
 }

@@ -122,6 +122,12 @@ html[data-resuming] .app {
   color: var(--muted);
 }
 
+/* ---- Error screen ---- */
+
+.error-screen {
+  justify-content: space-between;
+}
+
 /* ---- Game screen ---- */
 
 .header {

@@ -103,6 +103,15 @@ export function saveGame(saved: SavedGame) {
   }
 }
 
+/** Forgets the game and the style. */
+export function clearSavedGame() {
+  try {
+    localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Storage is blocked: there is nothing saved either.
+  }
+}
+
 /**
  * Runs in <head>, before the page is painted: with something saved, hides the
  * prerendered style screen until React shows the right one, over the color of
@@ -111,3 +120,9 @@ export function saveGame(saved: SavedGame) {
 export const RESUME_SCRIPT = `try{var s=JSON.parse(localStorage.getItem("${STORAGE_KEY}")),c=${JSON.stringify(
   Object.fromEntries(Object.values(THEMES).map((theme) => [theme.id, theme.ui.themeColor])),
 )}[s.themeId];if(c&&s.version===${VERSION}){document.documentElement.dataset.resuming="";document.documentElement.style.background=c}}catch(e){}`;
+
+/** Shows the page again, once what RESUME_SCRIPT hid is the right screen. */
+export function finishResuming() {
+  delete document.documentElement.dataset.resuming;
+  document.documentElement.style.background = "";
+}

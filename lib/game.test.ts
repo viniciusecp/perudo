@@ -5,11 +5,11 @@ import {
   createGame,
   gameReducer,
   isPalifico,
-  shakeLabel,
   type Choice,
   type DiceRoll,
   type GameState,
 } from "./game.ts";
+import { shakeLabel } from "./gameText.ts";
 
 const roll: DiceRoll = { faces: [6, 5, 4, 3, 2], spins: [0, 0, 0, 0, 0] };
 

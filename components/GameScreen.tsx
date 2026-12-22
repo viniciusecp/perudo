@@ -5,11 +5,11 @@ import {
   correctableChoice,
   diceAfterChoice,
   randomRoll,
-  shakeLabel,
   type Choice,
   type GameAction,
   type GameState,
 } from "@/lib/game";
+import { shakeLabel, statusText } from "@/lib/gameText";
 import type { Theme } from "@/lib/themes";
 import { TableRenderer } from "@/lib/three/tableRenderer";
 import { CorrectionSheet } from "./CorrectionSheet";
@@ -33,24 +33,6 @@ function vibrateForDice(count: number) {
   navigator.vibrate(pattern);
 }
 
-function statusText(state: GameState): { title: string; lead?: string } {
-  switch (state.phase) {
-    case "ready":
-      return { title: "Cinco dados", lead: "Chacoalhe para começar a rodada." };
-    case "rolling":
-      return { title: "Chacoalhando" };
-    case "table":
-      if (state.covered) return { title: "Dados tampados", lead: "Pode deixar o celular na mesa." };
-      return state.palifico
-        ? { title: "Sua mão", lead: "Palifico! Avise a mesa: nesta rodada o 1 não é coringa." }
-        : { title: "Sua mão", lead: "O 1 é coringa: vale qualquer número." };
-    case "end":
-      return { title: "Fim da rodada", lead: "O que acontece com seus dados?" };
-    case "out":
-      return { title: "Você saiu", lead: "Seus dados acabaram. Agora é torcer." };
-  }
-}
-
 interface GameScreenProps {
   theme: Theme;
   state: GameState;
@@ -64,6 +46,7 @@ export function GameScreen({ theme, state, dispatch, onChangeStyle }: GameScreen
   const table = useRef<TableRenderer | null>(null);
   /** The device can draw in 3D; otherwise the table is a flat drawing. */
   const [drawable, setDrawable] = useState(true);
+  const [rulesOpen, setRulesOpen] = useState(false);
   const [correcting, setCorrecting] = useState(false);
   useWakeLock();
 
@@ -128,8 +111,11 @@ export function GameScreen({ theme, state, dispatch, onChangeStyle }: GameScreen
     if (reducedMotion && !leaving) vibrateForDice(1);
   }, [state, dispatch]);
 
-  const closeRules = useCallback(() => dispatch({ type: "closeRules" }), [dispatch]);
-  const restart = useCallback(() => dispatch({ type: "restart" }), [dispatch]);
+  const closeRules = useCallback(() => setRulesOpen(false), []);
+  const restart = useCallback(() => {
+    dispatch({ type: "restart" });
+    setRulesOpen(false);
+  }, [dispatch]);
   const endRound = useCallback(() => dispatch({ type: "endRound" }), [dispatch]);
   const closeCorrection = useCallback(() => setCorrecting(false), []);
 
@@ -145,7 +131,7 @@ export function GameScreen({ theme, state, dispatch, onChangeStyle }: GameScreen
   return (
     <>
       <canvas ref={canvas} className="table-canvas" aria-hidden="true" />
-      <div className="frame" inert={state.rulesOpen || correcting}>
+      <div className="frame" inert={rulesOpen || correcting}>
         <div className="column game">
           <header className="header">
             <div className="header-start">
@@ -171,7 +157,7 @@ export function GameScreen({ theme, state, dispatch, onChangeStyle }: GameScreen
                 type="button"
                 className="icon-button end"
                 aria-label="Ver regras"
-                onClick={() => dispatch({ type: "openRules" })}
+                onClick={() => setRulesOpen(true)}
               >
                 <HelpIcon />
               </button>
@@ -243,7 +229,7 @@ export function GameScreen({ theme, state, dispatch, onChangeStyle }: GameScreen
         </div>
       </div>
 
-      {state.rulesOpen && <RulesSheet onClose={closeRules} onChangeStyle={onChangeStyle} onRestart={restart} />}
+      {rulesOpen && <RulesSheet onClose={closeRules} onChangeStyle={onChangeStyle} onRestart={restart} />}
       {correcting && lastChoice !== null && state.previousCount !== null && (
         <CorrectionSheet
           previousCount={state.previousCount}

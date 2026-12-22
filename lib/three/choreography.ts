@@ -13,15 +13,18 @@
 // table (see choreography.test.ts).
 
 import { Matrix4, Quaternion, Vector3 } from "three";
-import { RETURN_TO_CUP_MS, ROLL_DURATION_MS, type DiceRoll, type Phase } from "../game.ts";
+import type { DiceRoll, Phase } from "../game.ts";
 import { CupPhysics, LID_HEIGHT, type PileDie } from "./cupPhysics.ts";
-import { CUP_DIE_SCALE, CUP_HEIGHT, HALF_DIE, type Pose } from "./dimensions.ts";
+import { CUP_DIE_SCALE, CUP_HEIGHT, HALF_DIE, fromDesign, type Pose, type Vec3 } from "./dimensions.ts";
 
 export { CUP_DIE_SCALE, CUP_FLOOR, CUP_HEIGHT, CUP_WALL, DIE_SIZE, HALF_DIE } from "./dimensions.ts";
 export type { Pose } from "./dimensions.ts";
 export type { PileDie } from "./cupPhysics.ts";
 
 // ---- Timeline of a roll (ms) ----
+export const ROLL_DURATION_MS = 2640;
+/** Extra time at the start of a roll when the dice first go back into the cup. */
+export const RETURN_TO_CUP_MS = 900;
 /** The shaking slows down from here... */
 const SHAKE_EASE_START = 1060;
 /** ...and the cup tips over from here. */
@@ -48,8 +51,6 @@ const LEAVE_DURATION = 380;
 
 /** When the first die hits the table. */
 export const FIRST_IMPACT_MS = RELEASE_START + SLIDE_MS + FIRST_IMPACT * FLIGHT_MS;
-
-type Vec3 = [number, number, number];
 
 export interface DiePose extends Pose {
   /** Height above resting on the table, used to fade its shadow. */
@@ -83,11 +84,6 @@ const X: Vec3 = [1, 0, 0];
 const Y: Vec3 = [0, 1, 0];
 const Z: Vec3 = [0, 0, 1];
 const PI = Math.PI;
-
-/** Design coordinates to three.js coordinates. */
-export function fromDesign([x, y, z]: Vec3): Vector3 {
-  return new Vector3(x, z, y);
-}
 
 /** Rotation of `angle` radians about a design axis. */
 function turn(axis: Vec3, angle: number): Quaternion {
@@ -669,5 +665,3 @@ export class RollAnimation {
     }
   }
 }
-
-export { ROLL_DURATION_MS };

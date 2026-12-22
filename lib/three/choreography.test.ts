@@ -10,6 +10,8 @@ import {
   CUP_HEIGHT,
   CUP_WALL,
   HALF_DIE,
+  RETURN_TO_CUP_MS,
+  ROLL_DURATION_MS,
   RollAnimation,
   cupPose,
   diceOverlap as cubesOverlap,
@@ -21,7 +23,7 @@ import {
 } from "./choreography.ts";
 import { pilesOf } from "./piles.ts";
 import { LID_HEIGHT } from "./cupPhysics.ts";
-import { RETURN_TO_CUP_MS, ROLL_DURATION_MS, randomRoll, type DiceRoll } from "../game.ts";
+import { randomRoll, type DiceRoll } from "../game.ts";
 import { THEMES } from "../themes.ts";
 
 const roll: DiceRoll = { faces: [1, 2, 3, 4, 5], spins: [10, -20, 0, 25, -5] };

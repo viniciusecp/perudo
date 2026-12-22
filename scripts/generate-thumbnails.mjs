@@ -1,5 +1,5 @@
 // Renders the pictures of each style's table for the style screen, with the
-// game's own 3D scene (lib/three/thumbnails.ts) in Chrome, and saves them to
+// game's own 3D scene (scripts/thumbnails.ts) in Chrome, and saves them to
 // public/styles. Shipping finished pictures lets the style screen show them
 // with the page, instead of waiting for three.js to load and draw them. File
 // names carry a hash of the picture, so the service worker (which keeps files
@@ -29,7 +29,7 @@ const page = `<!doctype html>
 })}</script>
 <script type="module">
   import { THEMES, THEME_ORDER } from "/lib/themes.ts";
-  import { renderThumbnails } from "/lib/three/thumbnails.ts";
+  import { renderThumbnails } from "/scripts/thumbnails.ts";
   window.pictures = renderThumbnails(THEME_ORDER.map((id) => THEMES[id]), ${SIZE}, "image/webp");
 </script>`;
 

@@ -3,9 +3,9 @@
 // the roll is over. It only draws frames while something moves.
 
 import type { PerspectiveCamera, WebGLRenderer } from "three";
-import { ROLL_DURATION_MS, RETURN_TO_CUP_MS, type GameState } from "../game.ts";
+import type { GameState } from "../game.ts";
 import type { Theme } from "../themes.ts";
-import { COVER_MS, FIRST_IMPACT_MS, RollAnimation, UNCOVER_MS, coverPose, scenePose, type DiePose, type PileDie, type SceneInput, type ScenePose } from "./choreography.ts";
+import { COVER_MS, FIRST_IMPACT_MS, RETURN_TO_CUP_MS, ROLL_DURATION_MS, RollAnimation, UNCOVER_MS, coverPose, scenePose, type DiePose, type PileDie, type SceneInput, type ScenePose } from "./choreography.ts";
 import { pickPile } from "./piles.ts";
 import { CAMERA_DISTANCE, TableScene, createCamera, createRenderer, frameCamera } from "./tableScene.ts";
 

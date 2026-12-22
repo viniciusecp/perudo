@@ -16,7 +16,7 @@ import {
   type Side,
   type Texture,
 } from "three";
-import { fromDesign } from "./choreography.ts";
+import { fromDesign } from "./dimensions.ts";
 
 // Colors are used exactly as written in the design (CSS colors), so the
 // renderer works without color-space conversion; see createRenderer().

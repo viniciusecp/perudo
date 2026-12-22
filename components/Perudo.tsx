@@ -1,76 +1,12 @@
 "use client";
 
-import { useCallback, useEffect, useReducer, useState, useSyncExternalStore, type CSSProperties } from "react";
+import { useCallback, useEffect, useReducer, useState, useSyncExternalStore } from "react";
 import { createGame, gameReducer } from "@/lib/game";
-import { loadSavedGame, saveGame, type SavedGame } from "@/lib/savedGame";
-import { DEFAULT_THEME, THEMES, type PickerTheme, type ThemeId, type UiTheme } from "@/lib/themes";
+import { finishResuming, loadSavedGame, saveGame, type SavedGame } from "@/lib/savedGame";
+import { DEFAULT_THEME, THEMES, type ThemeId } from "@/lib/themes";
 import { GameScreen } from "./GameScreen";
 import { StylePicker } from "./StylePicker";
-
-function gameVariables(ui: UiTheme): CSSProperties {
-  return {
-    "--font": ui.font,
-    "--title-font": ui.titleFont,
-    "--title-size": `${ui.titleSize}px`,
-    "--title-weight": ui.titleWeight,
-    "--title-tracking": ui.titleTracking,
-    "--bg": ui.background,
-    "--bg-desktop": ui.backgroundDesktop,
-    "--text": ui.text,
-    "--muted": ui.muted,
-    "--primary": ui.primary,
-    "--primary-text": ui.primaryText,
-    "--dark": ui.dark,
-    "--dark-text": ui.darkText,
-    "--light": ui.light,
-    "--light-text": ui.lightText,
-    "--line": ui.line,
-    "--option-on": ui.optionOn,
-    "--option-on-text": ui.optionOnText,
-    "--option-bg": ui.optionBackground,
-    "--option-inactive": ui.optionInactive,
-    "--radius": ui.radius,
-    "--radius-small": ui.radiusSmall,
-    "--button-shadow": ui.buttonShadow,
-    "--surface-filter": ui.surfaceFilter,
-    "--veil": ui.veil,
-    "--sheet": ui.sheet,
-    "--sheet-text": ui.sheetText,
-    "--sheet-muted": ui.sheetMuted,
-    "--sheet-line": ui.sheetLine,
-    "--sheet-radius": ui.sheetRadius,
-    "--focus": ui.primary,
-  } as CSSProperties;
-}
-
-function pickerVariables(picker: PickerTheme): CSSProperties {
-  return {
-    "--font": picker.font,
-    "--title-font": picker.titleFont,
-    "--title-size": `${picker.titleSize}px`,
-    "--title-weight": picker.titleWeight,
-    "--title-tracking": picker.titleTracking,
-    "--bg": picker.background,
-    "--bg-desktop": picker.backgroundDesktop,
-    "--text": picker.text,
-    "--muted": picker.muted,
-    "--card": picker.card,
-    "--card-filter": picker.cardFilter,
-    "--card-radius": picker.cardRadius,
-    "--preview-radius": picker.previewRadius,
-    "--card-ring": picker.cardRing,
-    "--card-ring-on": picker.cardRingOn,
-    "--accent": picker.accent,
-    "--check-off": picker.checkOff,
-    "--check-text": picker.checkText,
-    "--primary": picker.primary,
-    "--primary-text": picker.primaryText,
-    "--radius": picker.buttonRadius,
-    "--button-shadow": picker.buttonShadow,
-    "--surface-filter": "none",
-    "--focus": picker.accent,
-  } as CSSProperties;
-}
+import { gameVariables, pickerVariables } from "./themeVariables";
 
 const neverChanges = () => () => {};
 
@@ -99,9 +35,7 @@ function App({ saved }: { saved: SavedGame | null }) {
 
   // From here on the right screen is showing (see RESUME_SCRIPT).
   useEffect(() => {
-    if (!saved) return;
-    delete document.documentElement.dataset.resuming;
-    document.documentElement.style.background = "";
+    if (saved) finishResuming();
   }, [saved]);
 
   useEffect(() => {
@@ -114,7 +48,6 @@ function App({ saved }: { saved: SavedGame | null }) {
   };
 
   const changeStyle = useCallback(() => {
-    dispatch({ type: "closeRules" });
     dispatch({ type: "rollFinished" }); // the animation doesn't go on behind the style screen
     setScreen("picker");
   }, []);

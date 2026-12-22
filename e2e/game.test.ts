@@ -72,6 +72,26 @@ describe("telas", { concurrency: 4 }, () => {
     await button(page, "Jogar com Vidro líquido").waitFor();
   });
 
+  phoneTest("a game that breaks the app can be left behind", {}, async (page) => {
+    await play(page, app);
+    await shake(page);
+    // Only the game screen uses it, so this breaks the app each time the saved game opens.
+    await page.addInitScript(() => {
+      window.ResizeObserver = class {
+        constructor() {
+          throw new Error("broken");
+        }
+      } as unknown as typeof ResizeObserver;
+    });
+    await page.reload();
+    assert.equal(await title(page), "Algo deu errado");
+    await button(page, "Tentar de novo").click();
+    await page.waitForLoadState();
+    assert.equal(await title(page), "Algo deu errado");
+    await hold(page, /^Nova partida/);
+    await button(page, /^Jogar com/).waitFor();
+  });
+
   phoneTest("a broken save does not stop the app", {}, async (page) => {
     await page.addInitScript(() => localStorage.setItem("perudo", '{"version":1,"themeId":"mono","game":{"phase":9}}'));
     await play(page, app);
