@@ -1,13 +1,25 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { button, dice, hold, newPhone, nextRound, play, round, shake, startApp, title, type TestApp } from "./helpers.ts";
+import { button, dice, endRound, hold, launchBrowser, newPhone, nextRound, play, round, shake, startApp, title, type TestApp } from "./helpers.ts";
 
 let app: TestApp;
 before(async () => {
   app = await startApp();
 });
 after(() => app.close());
+
+const blockStorage = () => {
+  Object.defineProperty(window, "localStorage", { get: () => { throw new Error("blocked"); } });
+};
+
+const path = (page: Page) => new URL(page.url()).pathname;
+
+async function openStyles(page: Page) {
+  await button(page, "Ver regras").click();
+  await button(page, "Trocar estilo").click();
+  await page.waitForURL("**/estilo");
+}
 
 /** Runs a test on its own phone and fails on any error in the page. */
 function phoneTest(name: string, options: Parameters<typeof newPhone>[1], run: (page: Page) => Promise<void>) {
@@ -42,7 +54,7 @@ describe("telas", { concurrency: 4 }, () => {
     assert.deepEqual(await dice(page), hand);
     assert.equal(await page.evaluate(() => document.documentElement.getAttribute("style") ?? ""), "");
 
-    await hold(page, /^Terminar rodada/);
+    await endRound(page);
     await button(page, "Tirar um").click();
     await page.reload();
     await button(page, "Chacoalhar 3 dados").waitFor();
@@ -99,9 +111,7 @@ describe("telas", { concurrency: 4 }, () => {
   });
 
   phoneTest("the game works with storage blocked", {}, async (page) => {
-    await page.addInitScript(() => {
-      Object.defineProperty(window, "localStorage", { get: () => { throw new Error("blocked"); } });
-    });
+    await page.addInitScript(blockStorage);
     await play(page, app);
     await shake(page);
     assert.equal((await dice(page)).length, 5);
@@ -113,6 +123,8 @@ describe("telas", { concurrency: 4 }, () => {
     await nextRound(page, "Tirar um");
     await button(page, "Ver regras").click();
     await button(page, /^Recomeçar partida/).click();
+    assert.equal(await round(page), "Rodada 2");
+    await hold(page, /^(Recomeçar partida|Segure para recomeçar)/, 1400); // enough to end a round, not to start over
     assert.equal(await round(page), "Rodada 2");
     await hold(page, /^(Recomeçar partida|Segure para recomeçar)/);
     assert.equal(await round(page), "Rodada 1");
@@ -136,8 +148,9 @@ describe("telas", { concurrency: 4 }, () => {
     await play(page, app);
     await shake(page);
     for (let i = 0; i < 4; i += 1) await nextRound(page, "Tirar um");
-    await page.getByText("Palifico! Avise a mesa").waitFor();
-    await hold(page, /^Terminar rodada/);
+    assert.equal((await dice(page)).length, 1);
+    assert.equal(await page.locator(".status").textContent(), "Sua mão"); // nothing about palifico
+    await endRound(page);
     await button(page, "Tirar um").click();
     await button(page, "Sair da partida").click();
     assert.equal(await title(page), "Você saiu");
@@ -211,6 +224,153 @@ describe("telas", { concurrency: 4 }, () => {
     await button(page, "Ver regras").click();
     await button(page, "Trocar estilo").click();
     await page.waitForFunction(() => (window as unknown as { locks: WakeLockSentinel[] }).locks.every((lock) => lock.released));
+
+    await button(page, /^Continuar com/).click();
+    await waitForLocks(3);
+    assert.deepEqual(await held(), [false, false, true]);
+  });
+
+  phoneTest("opening the app with a saved game goes straight to it", {}, async (first) => {
+    // Another tab of the same phone, so that its history starts with this opening.
+    const page = await first.context().newPage();
+    // Notes whether the style screen was ever in sight at "/".
+    await page.addInitScript(() => {
+      const look = () => {
+        const app = document.querySelector(".app");
+        if (location.pathname === "/" && app?.checkVisibility({ visibilityProperty: true })) {
+          sessionStorage.setItem("seen", "yes");
+        }
+        requestAnimationFrame(look);
+      };
+      requestAnimationFrame(look);
+    });
+    const seen = () => page.evaluate(() => sessionStorage.getItem("seen"));
+    await page.goto(app.url);
+    await page.waitForFunction(() => sessionStorage.getItem("seen") === "yes"); // with nothing saved, it is
+    await button(page, /^Jogar com/).click();
+    await shake(page);
+    await page.evaluate(() => sessionStorage.clear());
+
+    // Slow, to give "/" all the time to show up while the game is on its way.
+    await page.route("**/jogar", async (route) => {
+      await new Promise((resolve) => setTimeout(resolve, 1000));
+      await route.continue();
+    });
+    // Where the player was before opening the app.
+    const before = `${app.url}manifest.webmanifest`;
+    await page.goto(before);
+    await page.goto(app.url);
+    await page.waitForURL("**/jogar");
+    await button(page, "Ver meus dados").waitFor();
+    assert.equal(await seen(), null);
+    await page.goBack(); // "/" is not left behind to come back to
+    assert.equal(page.url(), before);
+  });
+
+  phoneTest("no page shows the wrong screen before the app runs", {}, async (page) => {
+    await play(page, app);
+    await page.route("**/*.js", (route) => route.abort());
+    for (const address of ["", "jogar", "estilo"]) {
+      await page.goto(app.url + address);
+      await page.waitForURL(app.url + (address || "jogar"));
+      assert.equal(await page.locator(".app").isVisible(), false, `/${address}`);
+    }
+  });
+
+  phoneTest("each page opens and reloads on its own", {}, async (page) => {
+    await page.goto(`${app.url}estilo`);
+    await button(page, /^Jogar com/).waitFor();
+    await page.goto(`${app.url}jogar`); // nothing saved: a new game, right here
+    await button(page, "Chacoalhar").waitFor();
+    assert.equal(path(page), "/jogar");
+    await shake(page);
+    const hand = await dice(page);
+
+    await page.reload();
+    await button(page, "Ver meus dados").click();
+    assert.deepEqual(await dice(page), hand);
+
+    await page.goto(`${app.url}estilo`);
+    await button(page, /^Continuar com/).waitFor();
+    await page.reload();
+    await button(page, /Vidro líquido/).click();
+    await button(page, "Continuar com Vidro líquido").click();
+    await button(page, "Ver meus dados").click();
+    assert.deepEqual(await dice(page), hand);
+    assert.equal(path(page), "/jogar");
+  });
+
+  phoneTest("the phone's back button goes from the styles to the game, not round in circles", {}, async (page) => {
+    await play(page, app);
+    await shake(page);
+    const hand = await dice(page);
+    const picture = async () => {
+      await page.waitForTimeout(300);
+      return (await page.screenshot({ clip: { x: 0, y: 190, width: 390, height: 400 } })).toString("base64");
+    };
+    const original = await picture();
+
+    await openStyles(page);
+    await page.goBack();
+    await button(page, "Tampar").waitFor();
+    assert.equal(path(page), "/jogar");
+    assert.equal(await page.getByRole("dialog").count(), 0, "the rules are closed");
+    assert.deepEqual(await dice(page), hand);
+    assert.equal((await picture()) === original, true, "the table looks the same as before");
+
+    await openStyles(page);
+    await button(page, /^Continuar com/).click();
+    await button(page, "Tampar").waitFor();
+    assert.equal(await page.getByRole("dialog").count(), 0, "the rules are closed");
+    await page.goBack(); // out of the app, not to another of its screens
+    assert.equal(page.url(), "about:blank");
+  });
+
+  test("a game the browser froze comes back with the dice covered and the rules closed", { timeout: 60_000 }, async () => {
+    const browser = await launchBrowser({ freezesPages: true });
+    try {
+      const page = await (await newPhone({ ...app, browser })).newPage();
+      await play(page, app);
+      await shake(page);
+      const hand = await dice(page);
+      await button(page, "Ver regras").click();
+      await page.goto(`${app.url}estilo`); // loaded in full, as with a bad network
+      await button(page, /^Continuar com/).click(); // the same style, and nothing played
+      await button(page, "Ver meus dados").waitFor();
+      await page.goBack({ waitUntil: "commit" });
+      await button(page, "Ver meus dados").click({ timeout: 5000 });
+      assert.equal(await page.getByRole("dialog").count(), 0);
+      assert.deepEqual(await dice(page), hand);
+    } finally {
+      await browser.close();
+    }
+  });
+
+  phoneTest("leaving the game while the dice roll does not leave them rolling", { animated: true }, async (page) => {
+    await play(page, app);
+    await button(page, "Chacoalhar").click();
+    await button(page, "Ver regras").click();
+    assert.equal(await page.locator(".actions .primary").isDisabled(), true, "still rolling");
+    await button(page, "Trocar estilo").click();
+    await page.waitForURL("**/estilo");
+    await page.goBack();
+    await button(page, "Tampar").waitFor({ timeout: 1000 });
+  });
+
+  phoneTest("the style can change with storage blocked, without losing the game", {}, async (page) => {
+    await page.addInitScript(blockStorage);
+    await play(page, app);
+    await shake(page);
+    await nextRound(page, "Tirar um");
+    const hand = await dice(page);
+
+    await openStyles(page);
+    await button(page, /Vidro líquido/).click();
+    await button(page, "Continuar com Vidro líquido").click();
+    assert.equal(await round(page), "Rodada 2");
+    assert.deepEqual(await dice(page), hand);
+    await openStyles(page);
+    await button(page, "Continuar com Vidro líquido").waitFor();
   });
 
   phoneTest("the game goes on when the phone refuses to keep the screen on, and asks again on a tap", {}, async (page) => {
@@ -247,7 +407,7 @@ describe("telas", { concurrency: 4 }, () => {
       await play(page, app);
       await shake(page);
       const table = await page.locator(".table-area").boundingBox();
-      await hold(page, /^Terminar rodada/);
+      await endRound(page);
       await button(page, "Tirar um").waitFor();
       assert.deepEqual(await page.locator(".table-area").boundingBox(), table, "the table stays in place");
       const boxes = [];

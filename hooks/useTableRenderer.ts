@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type Dispatch } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type Dispatch } from "react";
 import { vibrateForDice } from "@/lib/device";
 import type { GameAction, GameState } from "@/lib/game";
 import type { Theme } from "@/lib/themes";
@@ -9,6 +9,8 @@ import { TableRenderer } from "@/lib/three/tableRenderer";
 const WIDE_SCREEN = "(min-width: 600px)";
 /** How long the cup shakes when there is no 3D animation. */
 const FLAT_ROLL_MS = 900;
+
+const neverChanges = () => () => {};
 
 /**
  * Keeps the 3D table in step with the game: draws it on `canvas`, fitted to
@@ -20,10 +22,12 @@ export function useTableRenderer(theme: Theme, state: GameState, dispatch: Dispa
   const table = useRef<TableRenderer | null>(null);
   /** The device can draw in 3D; otherwise the table is a flat drawing. */
   const [drawable, setDrawable] = useState(true);
+  /** False while the page hydrates, when a saved game may be about to replace this screen. */
+  const settled = useSyncExternalStore(neverChanges, () => true, () => false);
 
   // One renderer per style.
   useEffect(() => {
-    if (!canvas.current || !area.current) return;
+    if (!settled || !canvas.current || !area.current) return;
     let renderer: TableRenderer;
     try {
       renderer = new TableRenderer(canvas.current, theme, {
@@ -40,7 +44,9 @@ export function useTableRenderer(theme: Theme, state: GameState, dispatch: Dispa
 
     const wide = window.matchMedia(WIDE_SCREEN);
     const measure = () => {
-      const box = area.current!.getBoundingClientRect();
+      // React may have taken the screen out already, just before stopping this.
+      if (!area.current) return;
+      const box = area.current.getBoundingClientRect();
       renderer.setLayout({
         width: window.innerWidth,
         height: window.innerHeight,
@@ -58,11 +64,11 @@ export function useTableRenderer(theme: Theme, state: GameState, dispatch: Dispa
       renderer.dispose();
       table.current = null;
     };
-  }, [theme, dispatch]);
+  }, [settled, theme, dispatch]);
 
   useEffect(() => {
     table.current?.update(state);
-  }, [state, theme]);
+  }, [settled, state, theme]);
 
   // Without a 3D table to say when the dice land, a timer does.
   const rolledWithout3D = state.phase === "rolling" && !drawable;

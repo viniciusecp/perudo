@@ -1,15 +1,16 @@
 "use client";
 
 import { useEffect } from "react";
+import { AppShell } from "@/components/AppShell";
 import { HoldButton } from "@/components/HoldButton";
 import { gameVariables } from "@/components/themeVariables";
 import { clearSavedGame, finishResuming } from "@/lib/savedGame";
 import { DEFAULT_THEME, THEMES } from "@/lib/themes";
 
 /**
- * Shown when the app breaks. Both buttons load the page again, to read what is
- * saved from the start; if the saved game is what breaks it, starting over
- * gets the player out of there.
+ * Shown when the app breaks. Both buttons load a page from scratch, to read what
+ * is saved from the start; if the saved game is what breaks it, starting over
+ * gets the player out of there, to the style screen.
  */
 export default function AppError({ error }: { error: unknown }) {
   useEffect(() => {
@@ -20,8 +21,7 @@ export default function AppError({ error }: { error: unknown }) {
   useEffect(finishResuming, []);
 
   return (
-    <div className="app" style={gameVariables(THEMES[DEFAULT_THEME].ui)}>
-      <div className="backdrop" aria-hidden="true" />
+    <AppShell style={gameVariables(THEMES[DEFAULT_THEME].ui)}>
       <div className="frame">
         <div className="column error-screen">
           <div role="alert">
@@ -34,7 +34,9 @@ export default function AppError({ error }: { error: unknown }) {
               hint="Segure para recomeçar"
               onConfirm={() => {
                 clearSavedGame();
-                window.location.reload();
+                // A full load, not a change of page: what broke is left behind.
+                // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+                window.location.assign("/");
               }}
             >
               Nova partida
@@ -45,6 +47,6 @@ export default function AppError({ error }: { error: unknown }) {
           </div>
         </div>
       </div>
-    </div>
+    </AppShell>
   );
 }

@@ -8,7 +8,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { vibrate } from "@/lib/device";
 
-const HOLD_MS = 2000;
+const DEFAULT_HOLD_MS = 2000;
 /** How long "hold to confirm" stays on the button after a tap that was too short. */
 const HINT_MS = 1600;
 
@@ -16,11 +16,13 @@ interface HoldButtonProps {
   className?: string;
   /** Shown on the button after a press that was too short. */
   hint: string;
+  /** How long to hold, in milliseconds. */
+  holdMs?: number;
   onConfirm: () => void;
   children: ReactNode;
 }
 
-export function HoldButton({ className, hint, onConfirm, children }: HoldButtonProps) {
+export function HoldButton({ className, hint, holdMs = DEFAULT_HOLD_MS, onConfirm, children }: HoldButtonProps) {
   const [holding, setHolding] = useState(false);
   const [hinting, setHinting] = useState(false);
   const held = useRef(false);
@@ -51,7 +53,7 @@ export function HoldButton({ className, hint, onConfirm, children }: HoldButtonP
       setHolding(false);
       vibrate(20);
       confirm.current();
-    }, HOLD_MS);
+    }, holdMs);
   };
 
   const showHint = () => {
@@ -75,7 +77,7 @@ export function HoldButton({ className, hint, onConfirm, children }: HoldButtonP
       type="button"
       className={`hold-button ${className ?? ""}`}
       data-holding={holding || undefined}
-      style={{ "--hold-ms": `${HOLD_MS}ms` } as CSSProperties}
+      style={{ "--hold-ms": `${holdMs}ms` } as CSSProperties}
       onPointerDown={(event) => {
         if (event.button === 0) start();
       }}

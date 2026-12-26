@@ -122,6 +122,7 @@ export class TableRenderer {
     this.canvas.removeEventListener("webglcontextlost", this.onLost);
     this.canvas.removeEventListener("webglcontextrestored", this.onRestored);
     this.table.dispose();
+    this.renderer.resetState(); // in development, React starts another renderer on this same canvas
     this.renderer.dispose();
   }
 
@@ -201,7 +202,6 @@ export class TableRenderer {
     this.table.apply(pose, {
       covered: state.phase === "table" && state.covered && !covering,
       lyingCup: state.phase === "out",
-      palifico: state.palifico,
     });
     this.renderer.render(this.table.scene, this.camera);
     if (animating) this.frame = requestAnimationFrame(this.draw);

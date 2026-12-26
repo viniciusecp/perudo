@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this is
 
-One player's Perudo cup on their phone: shake, peek at the dice, cover them, and lose, keep or gain a die at the end of the round. Bets and turns are spoken at the table; the app does not track them. It is an offline-capable PWA with a single static route, no server code and no remote data.
+One player's Perudo cup on their phone: shake, peek at the dice, cover them, and lose, keep or gain a die at the end of the round. Bets and turns are spoken at the table; the app does not track them. It is an offline-capable PWA with three static pages, no server code and no remote data.
 
 `README.md` (in Portuguese) records the product decisions under "Decisões". Read them before changing behavior: several things that look like omissions are deliberate, such as no loading screen, no sound, and three.js in the first download.
 
@@ -33,7 +33,13 @@ Because Node loads them directly, modules in `lib/` import each other with relat
 
 ## Architecture
 
-**State flows one way.** `lib/game.ts` is a pure reducer with all the rules. `components/Perudo.tsx` owns that state and the chosen style, and saves both on every action. `GameScreen` draws the screen from it. State that belongs only to a screen, such as an open sheet, stays in the component.
+**Pages.** The game played on the device lives in the route group `app/(local)/`: `/` chooses the style to start, `/jogar` is the game (opened with nothing saved, it starts one) and `/estilo` changes the style in the middle of a game. Each page only composes what is in `components/`.
+
+**State flows one way.** `lib/game.ts` is a pure reducer with all the rules. `LocalGameProvider` (`components/LocalGame.tsx`), in the layout of the group, owns that state and the chosen style and saves both on every action; pages read them with `useLocalGame`. It stays across page changes, so the game survives them even with storage blocked (unless the network fails and Next.js loads the whole page), and it is not in the root layout. A page the browser froze and shows again on going back is loaded again from the save (`reloadSavedGame`), as its game may be old. State that belongs only to a screen, such as an open sheet, stays in the component.
+
+`AppShell` is the styled frame around every screen. `GameTable` is the table (3D canvas, flat drawing and the dice as read aloud), with the header and buttons given by `GameScreen`.
+
+**Pages are kept hidden.** With `cacheComponents`, Next.js keeps a page that was left, hidden, with its effects cleaned up and run again on return. `app/(local)/jogar/page.tsx` uses that moment to end a roll in progress and to give the next visit a new `GameScreen`: no sheet left open, and a new canvas.
 
 **The roll is decided before it is animated.** `shake` carries a finished random roll; the animation only brings the dice to those faces. This is why the save happens on the shake (reloading can't roll again) and why correcting a choice changes the number of dice but never the faces. Keep randomness out of the animation's result.
 
@@ -46,9 +52,9 @@ Because Node loads them directly, modules in `lib/` import each other with relat
 
 **Styles are data.** `lib/themes.ts` describes each of the three styles in full, from CSS colors to the 3D table, cup and dice. `components/themeVariables.ts` turns the interface part into CSS variables on `.app`, which `app/globals.css` uses; layout is the same for every style.
 
-**Opening a saved game.** The page is prerendered as the style screen, so `RESUME_SCRIPT` (`lib/savedGame.ts`, inlined in `<head>`) hides it before the first paint when there is a save, and `finishResuming` shows the page again. Any screen that can appear first, including `app/error.tsx`, must call it. When the saved format changes, bump `VERSION` in the same file; saves are validated on load and invalid ones ignored.
+**Opening a saved game.** Pages are prerendered knowing nothing of what is saved, so `RESUME_SCRIPT` (`lib/savedGame.ts`, inlined by `app/(local)/layout.tsx`) hides them before the first paint when there is a save, and `finishResuming` shows the page again. With a game saved, it also sends `/` to `/jogar`, still hidden. Any screen that can appear first in that group, including `app/error.tsx`, must call `finishResuming`. When the saved format changes, bump `VERSION` in the same file; saves are validated on load and invalid ones ignored.
 
-**Offline.** `public/sw.js` is written by hand. The page is network first with a 2 second limit; files named by their content are cache first; icons and the manifest are served from the cache and renewed for next time. A new page is kept only after all its files are.
+**Offline.** `public/sw.js` is written by hand, and lists the pages (`PAGES`): add a new one there. Pages are network first with a 2 second limit; what Next.js fetches to change pages (`rsc` requests) is never kept and fails after the same limit, so that Next.js loads the whole page instead; files named by their content are cache first; icons and the manifest are served from the cache and renewed for next time. The pages are renewed together, only after all their files are kept.
 
 ## Generated files
 

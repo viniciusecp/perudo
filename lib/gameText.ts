@@ -11,9 +11,7 @@ export function statusText(state: GameState): { title: string; lead?: string } {
       return { title: "Chacoalhando" };
     case "table":
       if (state.covered) return { title: "Dados tampados", lead: "Pode deixar o celular na mesa." };
-      return state.palifico
-        ? { title: "Sua mão", lead: "Palifico! Avise a mesa: nesta rodada o 1 não é coringa." }
-        : { title: "Sua mão", lead: "O 1 é coringa: vale qualquer número." };
+      return { title: "Sua mão" };
     case "end":
       return { title: "Fim da rodada", lead: "O que acontece com seus dados?" };
     case "out":

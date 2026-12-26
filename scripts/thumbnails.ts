@@ -36,7 +36,7 @@ export function renderThumbnails(
   const pictures: Partial<Record<ThemeId, string>> = {};
   for (const theme of themes) {
     const table = new TableScene(theme);
-    table.apply(pose, { covered: false, lyingCup: false, palifico: false });
+    table.apply(pose, { covered: false, lyingCup: false });
     renderer.clear();
     renderer.render(table.scene, camera);
     pictures[theme.id] = canvas.toDataURL(type, 0.92);

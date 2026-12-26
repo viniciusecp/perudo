@@ -38,7 +38,7 @@ O service worker (uso offline) só é registrado no build de produção.
 - Com rede ruim, o app abre a cópia salva depois de 2 segundos.
 - Sem tela de carregamento: o app abre direto na escolha de estilo ou na partida salva (tudo é baixado de uma vez, cerca de 340 KB).
 - Três estilos: Mono redondo, Vidro líquido e Cassino noturno.
-- Palifico só na rodada em que o jogador passa a ter 1 dado. Ficar com 1 dado nas rodadas seguintes não repete; ganhar dados e voltar a 1 repete.
+- Palifico só na rodada em que o jogador passa a ter 1 dado. Ficar com 1 dado nas rodadas seguintes não repete; ganhar dados e voltar a 1 repete. A tela não diz se a rodada é palifico: o app só conhece os dados deste jogador, então esse aviso fica para o futuro modo online.
 - Vibração quando os dados caem (Android; o iPhone não permite vibração pela web). Sem som.
 - Código em inglês, textos da tela em português.
 
@@ -51,10 +51,11 @@ O service worker (uso offline) só é registrado no build de produção.
 - `lib/appInfo.ts`: nome, descrição e cor do app, usados na página e no PWA.
 - `lib/three/choreography.ts`: posição do copo e dos dados em cada momento da animação.
 - `lib/three/tableScene.ts` e `tableRenderer.ts`: a cena 3D e o desenho na tela.
+- `app/(local)/`: as páginas do jogo neste aparelho: `/` (escolha de estilo), `/jogar` e `/estilo` (troca de estilo durante a partida).
 - `app/error.tsx`: a tela que aparece se o app quebrar, com a saída para uma nova partida.
 - `hooks/useTableRenderer.ts`: liga a mesa 3D ao jogo. `hooks/useWakeLock.ts`: mantém a tela acesa.
 - `lib/device.ts`: vibração e preferência por menos movimento.
-- `components/`: telas em React (escolha de estilo, jogo, regras, correção e a mesa 2D).
+- `components/`: telas em React (escolha de estilo, jogo, regras, correção e a mesa 2D). `LocalGame.tsx` guarda a partida e o estilo entre as páginas, `AppShell.tsx` é a moldura com o estilo e `GameTable.tsx` é a mesa.
 - `e2e/`: testes das telas.
 - `public/sw.js` e `app/manifest.ts`: PWA.
 - `scripts/generate-icons.mjs`: gera os ícones PNG (precisa do Google Chrome).

@@ -95,12 +95,31 @@ export function loadSavedGame(): SavedGame | null {
   return loaded;
 }
 
+/** The last save worked, so nothing is lost by loading the page again. */
+let upToDate = false;
+/** The page is loading again (see reloadSavedGame). */
+let reloading = false;
+
 export function saveGame(saved: SavedGame) {
+  if (reloading) return;
   try {
     localStorage.setItem(STORAGE_KEY, serialize(saved));
+    upToDate = true;
   } catch {
-    // Storage is blocked or full: keep playing without saving.
+    upToDate = false; // Storage is blocked or full: keep playing without saving.
   }
+}
+
+/**
+ * Loads the page again from what is saved, unless the game is only in this one.
+ * With a slow network that takes a while, in which this page goes on running:
+ * it is hidden, and no longer saves its game, which may be older, over the saved one.
+ */
+export function reloadSavedGame() {
+  if (!upToDate) return;
+  reloading = true;
+  document.documentElement.dataset.resuming = "leaving";
+  window.location.reload();
 }
 
 /** Forgets the game and the style. */
@@ -113,16 +132,19 @@ export function clearSavedGame() {
 }
 
 /**
- * Runs in <head>, before the page is painted: with something saved, hides the
- * prerendered style screen until React shows the right one, over the color of
- * the saved style.
+ * Runs before the local game's pages are painted. With something saved, hides
+ * the prerendered screen until React shows the right one, over the color of the
+ * saved style. With a game saved, "/" goes straight to it, and stays hidden
+ * until it gets there.
  */
 export const RESUME_SCRIPT = `try{var s=JSON.parse(localStorage.getItem("${STORAGE_KEY}")),c=${JSON.stringify(
   Object.fromEntries(Object.values(THEMES).map((theme) => [theme.id, theme.ui.themeColor])),
-)}[s.themeId];if(c&&s.version===${VERSION}){document.documentElement.dataset.resuming="";document.documentElement.style.background=c}}catch(e){}`;
+)}[s.themeId];if(c&&s.version===${VERSION}){var d=document.documentElement;d.dataset.resuming="";d.style.background=c;if(location.pathname==="/"&&s.game&&/^(ready|table|end)$/.test(s.game.phase)){d.dataset.resuming="leaving";location.replace("/jogar")}}}catch(e){}`;
 
 /** Shows the page again, once what RESUME_SCRIPT hid is the right screen. */
 export function finishResuming() {
+  // The page is on its way to another one.
+  if (document.documentElement.dataset.resuming === "leaving") return;
   delete document.documentElement.dataset.resuming;
   document.documentElement.style.background = "";
 }

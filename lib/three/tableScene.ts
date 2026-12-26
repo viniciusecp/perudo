@@ -194,15 +194,14 @@ function add(group: Group, geometry: BufferGeometry, material: Material, transpa
 
 /** Face values in the order of a box geometry's sides: +x, -x, +y, -y, +z, -z. */
 const FACE_ORDER = [2, 5, 1, 6, 4, 3];
-const ACE_SLOT = FACE_ORDER.indexOf(1);
 
-function faceTexture(value: number, theme: DiceTheme, highlightAce: boolean): Texture {
+function faceTexture(value: number, theme: DiceTheme): Texture {
   const size = 256;
   const texture = canvasTexture(size, size, (ctx) => {
     ctx.fillStyle = theme.face.lit;
     ctx.fillRect(0, 0, size, size);
     const diameter = ((value === 1 ? theme.aceSize : theme.pipSize) / DIE_SIZE) * size;
-    ctx.fillStyle = value === 1 && highlightAce ? theme.ace : theme.pip;
+    ctx.fillStyle = value === 1 ? theme.ace : theme.pip;
     for (const [x, y] of PIPS[value]) {
       ctx.beginPath();
       ctx.arc(x * size, y * size, diameter / 2, 0, Math.PI * 2);
@@ -213,28 +212,21 @@ function faceTexture(value: number, theme: DiceTheme, highlightAce: boolean): Te
   return texture;
 }
 
-interface DiceMaterials {
-  faces: Material[];
-  plainAce: Material;
-}
-
-function buildDiceMaterials(theme: DiceTheme): DiceMaterials {
-  const make = (value: number, highlightAce = true) =>
-    litMaterial({
-      lit: theme.face.lit,
-      dark: theme.face.dark,
-      map: faceTexture(value, theme, highlightAce),
-      opacity: theme.opacity,
-    });
+/** One for each side of a die, in FACE_ORDER. */
+function buildDiceMaterials(theme: DiceTheme): Material[] {
   // Translucent dice show their far faces (and pips) through the near ones, as in the design.
   const translucent = theme.opacity < 1;
-  const faces = FACE_ORDER.map((value) => make(value));
-  const plainAce = make(1, false);
-  for (const material of [...faces, plainAce]) {
+  return FACE_ORDER.map((value) => {
+    const material = litMaterial({
+      lit: theme.face.lit,
+      dark: theme.face.dark,
+      map: faceTexture(value, theme),
+      opacity: theme.opacity,
+    });
     material.transparent = translucent;
     if (translucent) material.side = DoubleSide;
-  }
-  return { faces, plainAce };
+    return material;
+  });
 }
 
 // ---- Soft shadows (as in the design: blurred blobs under each object) ----
@@ -288,7 +280,7 @@ export class TableScene {
   private readonly dice: Mesh[] = [];
   private readonly diceShadows: Blob[] = [];
   private readonly cupShadow: Blob;
-  private readonly diceMaterials: DiceMaterials;
+  private readonly diceMaterials: Material[];
   /** Dice under a see-through cup are faded out, so covered dice stay hidden. */
   private readonly seeThroughCup: boolean;
   private readonly diceOpacity: number;
@@ -306,7 +298,7 @@ export class TableScene {
     const geometry = new RoundedBoxGeometry(DIE_SIZE, DIE_SIZE, DIE_SIZE, 4, theme.dice.cornerRadius);
     const blobTexture = shadowTexture();
     for (let i = 0; i < MAX_DICE; i += 1) {
-      const die = new Mesh(geometry, [...this.diceMaterials.faces]);
+      const die = new Mesh(geometry, this.diceMaterials);
       die.renderOrder = 4;
       this.dice.push(die);
       this.scene.add(die);
@@ -318,12 +310,11 @@ export class TableScene {
     this.scene.add(this.cupShadow.mesh);
   }
 
-  /** Moves everything to a pose. `palifico` removes the highlight from the 1. */
-  apply(pose: ScenePose, options: { covered: boolean; lyingCup: boolean; palifico: boolean }) {
-    const ace = options.palifico ? this.diceMaterials.plainAce : this.diceMaterials.faces[ACE_SLOT];
+  /** Moves everything to a pose. */
+  apply(pose: ScenePose, options: { covered: boolean; lyingCup: boolean }) {
     if (this.seeThroughCup) {
       const fade = pose.diceOpacity ?? 1;
-      for (const material of [...this.diceMaterials.faces, this.diceMaterials.plainAce]) {
+      for (const material of this.diceMaterials) {
         if (fade < 1 && !material.transparent) {
           material.transparent = true;
           material.needsUpdate = true;
@@ -343,7 +334,6 @@ export class TableScene {
       die.position.copy(p.position);
       die.quaternion.copy(p.rotation);
       die.scale.setScalar(p.scale);
-      (die.material as Material[])[ACE_SLOT] = ace;
       if (p.lift < 150) shadow.place(p.position.x + 5, p.position.z + 8, (0.66 + p.lift / 400) * p.scale, 1 - p.lift / 190);
       else shadow.hide();
     });
@@ -376,7 +366,6 @@ export class TableScene {
         }
       }
     });
-    this.diceMaterials.plainAce.dispose();
   }
 }
 

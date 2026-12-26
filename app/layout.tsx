@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from "next";
 import { DM_Serif_Display, Inter } from "next/font/google";
 import { ServiceWorker } from "@/components/ServiceWorker";
 import { APP_COLOR, APP_DESCRIPTION, APP_NAME } from "@/lib/appInfo";
-import { RESUME_SCRIPT } from "@/lib/savedGame";
 import "./globals.css";
 
 const inter = Inter({ subsets: ["latin"], display: "swap", variable: "--font-inter" });
@@ -24,9 +23,6 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="pt-BR" className={`${inter.variable} ${serif.variable}`} suppressHydrationWarning>
-      <head>
-        <script dangerouslySetInnerHTML={{ __html: RESUME_SCRIPT }} />
-      </head>
       <body>
         {children}
         <ServiceWorker />

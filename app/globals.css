@@ -99,7 +99,7 @@ button:disabled {
   }
 }
 
-/* Something is saved: the prerendered style screen waits for the right one (see RESUME_SCRIPT). */
+/* Something is saved: the prerendered screen waits for the right one (see RESUME_SCRIPT). */
 html[data-resuming] .app {
   visibility: hidden;
 }
