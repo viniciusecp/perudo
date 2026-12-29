@@ -2,8 +2,8 @@
 
 // A button that acts only after being held down for a moment, so a stray tap
 // can't trigger it. A fill sweeps across while it is held; letting go early
-// cancels and says to hold it instead. Works with a finger, a mouse, or
-// Space/Enter held on a keyboard.
+// cancels and says to hold it instead; sliding off the button doesn't. Works
+// with a finger, a mouse, or Space/Enter held on a keyboard.
 
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 import { vibrate } from "@/lib/device";
@@ -18,17 +18,40 @@ interface HoldButtonProps {
   hint: string;
   /** How long to hold, in milliseconds. */
   holdMs?: number;
+  /** Also gives up a hold under way. */
+  disabled?: boolean;
+  /** The same for a moment, while waiting for an answer: the button keeps the keyboard focus. */
+  busy?: boolean;
+  /** The accessible name, when the text on the button doesn't say enough. */
+  label?: string;
   onConfirm: () => void;
   children: ReactNode;
 }
 
-export function HoldButton({ className, hint, holdMs = DEFAULT_HOLD_MS, onConfirm, children }: HoldButtonProps) {
+export function HoldButton({
+  className,
+  hint,
+  holdMs = DEFAULT_HOLD_MS,
+  disabled,
+  busy,
+  label,
+  onConfirm,
+  children,
+}: HoldButtonProps) {
   const [holding, setHolding] = useState(false);
   const [hinting, setHinting] = useState(false);
   const held = useRef(false);
   const timer = useRef(0);
   const hintTimer = useRef(0);
   const confirm = useRef(onConfirm);
+  const off = disabled || busy;
+  if (off && holding) setHolding(false);
+
+  useEffect(() => {
+    if (!off) return;
+    held.current = false;
+    window.clearTimeout(timer.current);
+  }, [off]);
 
   useEffect(() => {
     confirm.current = onConfirm;
@@ -43,7 +66,7 @@ export function HoldButton({ className, hint, holdMs = DEFAULT_HOLD_MS, onConfir
   );
 
   const start = () => {
-    if (held.current) return;
+    if (busy || held.current) return;
     held.current = true;
     window.clearTimeout(hintTimer.current);
     setHinting(false);
@@ -77,12 +100,17 @@ export function HoldButton({ className, hint, holdMs = DEFAULT_HOLD_MS, onConfir
       type="button"
       className={`hold-button ${className ?? ""}`}
       data-holding={holding || undefined}
+      disabled={disabled}
+      aria-disabled={busy || undefined}
+      aria-label={label && `${label}, segure para confirmar`}
       style={{ "--hold-ms": `${holdMs}ms` } as CSSProperties}
       onPointerDown={(event) => {
-        if (event.button === 0) start();
+        if (event.button !== 0) return;
+        // The mouse stays with the button, as a finger does by itself: letting go anywhere is heard here.
+        event.currentTarget.setPointerCapture(event.pointerId);
+        start();
       }}
       onPointerUp={cancel}
-      onPointerLeave={cancel}
       onPointerCancel={cancel}
       onBlur={cancel}
       onKeyDown={(event) => {

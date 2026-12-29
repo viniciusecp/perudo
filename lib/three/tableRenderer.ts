@@ -6,7 +6,7 @@ import type { PerspectiveCamera, WebGLRenderer } from "three";
 import { prefersReducedMotion } from "../device.ts";
 import type { GameState } from "../game.ts";
 import type { Theme } from "../themes.ts";
-import { COVER_MS, FIRST_IMPACT_MS, RETURN_TO_CUP_MS, ROLL_DURATION_MS, RollAnimation, UNCOVER_MS, coverPose, scenePose, type DiePose, type PileDie, type SceneInput, type ScenePose } from "./choreography.ts";
+import { COVER_MS, FIRST_IMPACT_MS, RETURN_TO_CUP_MS, ROLL_DURATION_MS, RollAnimation, UNCOVER_MS, coverPose, nextCover, scenePose, type Cover, type DiePose, type PileDie, type SceneInput, type ScenePose } from "./choreography.ts";
 import { pickPile } from "./piles.ts";
 import { CAMERA_DISTANCE, TableScene, createCamera, createRenderer, frameCamera } from "./tableScene.ts";
 
@@ -53,7 +53,7 @@ export class TableRenderer {
   /** How the dice lie in the cup before the first shake of a game. */
   private pile: PileDie[] | null = null;
   /** The cup coming down over the dice or lifting off them. */
-  private cover: { start: number; covering: boolean } | null = null;
+  private cover: Cover | null = null;
   /** The roll being animated, made once per roll (its physics only runs forward). */
   private roll: { startedAt: number; animation: RollAnimation } | null = null;
 
@@ -96,19 +96,17 @@ export class TableRenderer {
     this.redraw();
   }
 
-  update(state: GameState) {
+  update(state: GameState, plainAce: boolean) {
     const previous = this.state;
     this.state = state;
+    this.table.setPlainAce(plainAce);
     const corrected =
       previous?.phase === "table" && state.phase === "table" && !state.covered && previous.diceCount !== state.diceCount;
     const slides =
       previous && (state.phase === "end" || previous.phase === "end" || corrected) && state.phase !== "rolling" && this.shown;
     if (slides && this.shown) this.slide = { from: this.shown.dice, start: performance.now() };
     else this.slide = null;
-    const coverChanged = previous?.phase === "table" && state.phase === "table" && previous.covered !== state.covered;
-    const reducedMotion = prefersReducedMotion();
-    if (coverChanged && !reducedMotion) this.cover = { start: performance.now(), covering: state.covered };
-    else if (state.phase !== "table") this.cover = null;
+    this.cover = nextCover(this.cover, previous, state, performance.now(), prefersReducedMotion());
     this.redraw();
   }
 

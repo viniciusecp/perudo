@@ -107,6 +107,34 @@ export interface DiceTheme {
   aceSize: number;
 }
 
+/** What the online screens need besides the colors of the game screen. */
+export interface RoomTheme {
+  error: string;
+  /** The box where the next letter goes, and the chosen style in its sheet. */
+  accent: string;
+  field: string;
+  fieldLine: string;
+  card: string;
+  cardShadow: string;
+  cardRadius: number;
+  divider: string;
+  /** A row being dragged, or whose turn it is to reveal. */
+  highlight: string;
+  /** Around the dice drawn flat in the reveal, and in place of one still not found. */
+  dieLine: string;
+  dieEmpty: string;
+  /** What sweeps across "Duvidar" while it is held. */
+  holdFill: string;
+  /** The rest replace the game's colors where they are too faint for the small online text. */
+  background?: string;
+  backgroundDesktop?: string;
+  muted?: string;
+  sheet?: string;
+  /** Behind small white text, and the focus outline. */
+  primaryStrong?: string;
+  focus?: string;
+}
+
 export interface Theme {
   id: ThemeId;
   name: string;
@@ -114,6 +142,7 @@ export interface Theme {
   previewBackground: string;
   ui: UiTheme;
   picker: PickerTheme;
+  room: RoomTheme;
   shadow: string;
   table: TableTheme;
   cup: CupTheme;
@@ -134,6 +163,19 @@ const LANDSCAPE =
   "radial-gradient(150% 34% at 18% 66%, #6F655B 0 48%, rgba(111, 101, 91, 0) 49%), radial-gradient(170% 36% at 92% 70%, #5C534B 0 47%, rgba(92, 83, 75, 0) 48%), radial-gradient(190% 44% at 40% 104%, #DCCFBC 0 60%, rgba(220, 207, 188, 0) 61%), radial-gradient(200% 40% at 90% 112%, #CBBBA5 0 58%, rgba(203, 187, 165, 0) 59%), linear-gradient(to bottom, #88AAC3 0%, #B9C0C2 30%, #E3CBB5 52%, #EBD3BD 62%)";
 const LANDSCAPE_WIDE =
   "radial-gradient(40% 9% at 14% 57%, #A39C95 0 97%, rgba(163, 156, 149, 0) 100%), radial-gradient(36% 8% at 52% 56%, #9C958F 0 97%, rgba(156, 149, 143, 0) 100%), radial-gradient(42% 10% at 90% 58%, #A39C95 0 97%, rgba(163, 156, 149, 0) 100%), radial-gradient(58% 12% at 24% 64%, #74695F 0 97%, rgba(116, 105, 95, 0) 100%), radial-gradient(54% 11% at 82% 65%, #635950 0 97%, rgba(99, 89, 80, 0) 100%), radial-gradient(95% 22% at 30% 99%, #DCCFBC 0 97%, rgba(220, 207, 188, 0) 100%), radial-gradient(85% 20% at 92% 101%, #CDBDA7 0 97%, rgba(205, 189, 167, 0) 100%), linear-gradient(to bottom, #86A9C3 0%, #B4BEC3 34%, #E2CBB6 54%, #E9D3BE 70%, #DED0BD 100%)";
+
+/** The online screens write over the hills: paler ones let the small text be read. */
+function paleHills(scene: string): string {
+  const pale: Record<string, string> = {
+    "#6F655B": "#ADA398",
+    "#5C534B": "#A89E93",
+    "#A39C95": "#B5AFA9",
+    "#9C958F": "#B0AAA4",
+    "#74695F": "#ADA398",
+    "#635950": "#A89E93",
+  };
+  return scene.replace(/#[0-9A-F]{6}/g, (color) => pale[color] ?? color);
+}
 
 const mono: Theme = {
   id: "mono",
@@ -196,6 +238,20 @@ const mono: Theme = {
     primaryText: "#FFFFFF",
     buttonRadius: 6,
     buttonShadow: "none",
+  },
+  room: {
+    error: "#C01525",
+    accent: "#0A0A0A",
+    field: "#FFFFFF",
+    fieldLine: "#8A8A8A",
+    card: "#FFFFFF",
+    cardShadow: "inset 0 0 0 1.5px #D4D4D4",
+    cardRadius: 8,
+    divider: "#E6E6E6",
+    highlight: "rgba(0, 0, 0, 0.06)",
+    dieLine: "#B4B4B4",
+    dieEmpty: "#A6A6A6",
+    holdFill: "rgba(10, 10, 10, 0.25)",
   },
   shadow: "rgba(0, 0, 0, 0.32)",
   table: {
@@ -296,6 +352,28 @@ const glass: Theme = {
     buttonRadius: 34,
     buttonShadow:
       "inset 0 1px 1px rgba(255, 255, 255, 0.5), 0 12px 30px rgba(10, 15, 40, 0.22), 0 2px 8px rgba(10, 15, 40, 0.12)",
+  },
+  room: {
+    error: "#6E0712",
+    accent: "#0088FF",
+    field: "rgba(255, 255, 255, 0.58)",
+    fieldLine: "rgba(0, 0, 0, 0.3)",
+    card: "linear-gradient(135deg, rgba(255, 255, 255, 0.72), rgba(255, 255, 255, 0.5))",
+    cardShadow:
+      "inset 0 1px 1px rgba(255, 255, 255, 0.85), inset 0 -1px 1px rgba(255, 255, 255, 0.28), 0 12px 30px rgba(10, 15, 40, 0.18)",
+    cardRadius: 26,
+    divider: "rgba(0, 0, 0, 0.09)",
+    highlight: "rgba(255, 255, 255, 0.45)",
+    dieLine: "rgba(20, 40, 80, 0.16)",
+    dieEmpty: "rgba(0, 0, 0, 0.4)",
+    holdFill: "rgba(0, 136, 255, 0.35)",
+    background: paleHills(LANDSCAPE),
+    backgroundDesktop: paleHills(LANDSCAPE_WIDE),
+    muted: "rgba(0, 0, 0, 0.68)",
+    // Nearly opaque, or the blue button under a sheet shows as a blot behind its last lines.
+    sheet: "linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(255, 255, 255, 0.86))",
+    primaryStrong: "#0073E0",
+    focus: "#003A75",
   },
   shadow: "rgba(10, 15, 40, 0.38)",
   table: {
@@ -422,6 +500,20 @@ const casino: Theme = {
     primaryText: "#1B1307",
     buttonRadius: 16,
     buttonShadow: "none",
+  },
+  room: {
+    error: "#F2A48F",
+    accent: "#D6B26A",
+    field: "#18231E",
+    fieldLine: "#5C6D64",
+    card: "#18231E",
+    cardShadow: "inset 0 0 0 1.5px #33433A",
+    cardRadius: 18,
+    divider: "#2B3932",
+    highlight: "rgba(120, 200, 160, 0.13)",
+    dieLine: "transparent",
+    dieEmpty: "#4A5A51",
+    holdFill: "rgba(214, 178, 106, 0.35)",
   },
   shadow: "rgba(0, 8, 4, 0.85)",
   table: {

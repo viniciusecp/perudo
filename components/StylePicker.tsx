@@ -1,5 +1,6 @@
 "use client";
 
+import { useLayoutEffect, useRef } from "react";
 import { STYLE_PICTURES } from "@/lib/stylePictures.generated";
 import { THEMES, THEME_ORDER, type ThemeId } from "@/lib/themes";
 import { CheckIcon } from "./icons";
@@ -15,9 +16,15 @@ interface StylePickerProps {
 const THUMBNAIL_SIZE = 112;
 
 export function StylePicker({ selected, playing, onSelect, onPlay }: StylePickerProps) {
+  // Next.js keeps a page it left, hidden, and the browser gives it back scrolled as it was.
+  const column = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    column.current!.scrollTop = 0;
+  }, []);
+
   return (
     <div className="frame">
-      <div className="column picker">
+      <div ref={column} className="column picker">
         <h1 className="title">Escolha o estilo</h1>
         <p className="lead">É assim que a mesa, o copo e os dados vão aparecer.</p>
         <div className="styles" role="group" aria-label="Estilos do jogo">

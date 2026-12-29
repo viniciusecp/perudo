@@ -27,13 +27,19 @@ button {
   touch-action: manipulation;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
   cursor: default;
 }
 
 :focus-visible {
   outline: 3px solid var(--focus, #0088ff);
   outline-offset: 2px;
+}
+
+/* Focused only to say where one is: there is nothing to press. */
+h1:focus-visible {
+  outline: none;
 }
 
 .visually-hidden {
@@ -182,6 +188,11 @@ html[data-resuming] .app {
 }
 
 .icon-button.end {
+  margin-right: -12px;
+}
+
+.header-tools {
+  display: flex;
   margin-right: -12px;
 }
 
@@ -630,4 +641,1388 @@ html[data-resuming] .app {
 
 .preview img:not([src]) {
   visibility: hidden;
+}
+
+/* ---- Home screen ---- */
+
+.home-title h1 {
+  margin: 32px 0 0;
+  font-family: var(--title-font);
+  font-size: 60px;
+  line-height: 64px;
+  font-weight: var(--title-weight);
+  letter-spacing: var(--title-tracking);
+}
+
+.home-title .lead {
+  margin-top: 2px;
+}
+
+.button.home-button {
+  height: 80px;
+  padding: 0 22px;
+  text-align: left;
+}
+
+.home-button span {
+  display: block;
+}
+
+.home-button span:first-child {
+  font-size: 20px;
+  line-height: 26px;
+}
+
+.home-button span:last-child {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+}
+
+.home-button:disabled {
+  opacity: 0.45;
+}
+
+/* White text this small needs a deeper blue than the style's. */
+.home-button.primary,
+.entry .button.primary {
+  background: var(--primary-strong, var(--primary));
+}
+
+.home-button.offline {
+  border: 1.5px solid var(--line);
+  background: var(--card);
+  color: var(--text);
+}
+
+.home-button.offline span:last-child {
+  color: var(--muted);
+}
+
+.home-notice,
+.share-link {
+  margin: 0;
+  padding: 12px 16px;
+  border-radius: calc(var(--card-radius) * 1px);
+  background: var(--card);
+  box-shadow: var(--card-ring);
+  backdrop-filter: var(--surface-filter);
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.home-notice {
+  display: flex;
+  gap: 10px;
+}
+
+.home-notice svg,
+.entry-error svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--error);
+}
+
+/* ---- Entering a room ---- */
+
+.entry,
+.room {
+  overflow-y: auto;
+}
+
+.entry .title,
+.room .title {
+  margin-top: 16px;
+}
+
+.entry-tabs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.entry-tab {
+  height: 52px;
+  padding: 0;
+  border: 1.5px solid var(--line);
+  border-radius: calc(var(--radius-small) * 1px);
+  background: var(--card);
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.entry-tab[aria-pressed="true"] {
+  border-color: var(--option-on);
+  background: var(--option-on);
+  color: var(--option-on-text);
+}
+
+.field,
+.code label {
+  display: block;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+}
+
+.field {
+  margin-top: 18px;
+}
+
+.field input {
+  display: block;
+  width: 100%;
+  height: 60px;
+  margin-top: 8px;
+  padding: 0 18px;
+  border: 1.5px solid var(--field-line);
+  border-radius: calc(var(--radius-small) * 1px);
+  background: var(--field);
+  color: var(--text);
+  font: inherit;
+  font-size: 18px;
+  font-weight: 500;
+}
+
+.field input::placeholder {
+  color: var(--muted);
+}
+
+.code {
+  margin-top: 22px;
+}
+
+/* Four boxes, with the input that really takes the code unseen over them. */
+.code-field {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.code-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 72px;
+  border: 1.5px solid var(--field-line);
+  border-radius: calc(var(--radius-small) * 1px);
+  background: var(--field);
+  font-size: 34px;
+  font-weight: 700;
+}
+
+.code-field:focus-within .code-box[data-next] {
+  border: 2.5px solid var(--focus);
+}
+
+.code-field[data-wrong] .code-box {
+  border: 2.5px solid var(--error);
+}
+
+.code-field input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  font-size: 34px;
+  opacity: 0;
+  cursor: text;
+}
+
+.entry-error {
+  display: flex;
+  gap: 8px;
+  margin: 10px 0 0;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 500;
+  color: var(--error);
+}
+
+.entry .button {
+  margin-top: 24px;
+}
+
+.entry .button:disabled,
+.entry .button[aria-disabled="true"],
+.lobby .button:disabled,
+.lobby .button[aria-disabled="true"] {
+  opacity: 0.45;
+}
+
+/* The cup, low behind the entry screen. Its box changes height, not place, so the table is redrawn. */
+.cup-behind {
+  pointer-events: none;
+}
+
+.cup-behind-area {
+  position: fixed;
+  bottom: -180px;
+  left: calc(50% - 171px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 342px;
+  height: 476px;
+}
+
+.cup-behind[data-lower] .cup-behind-area {
+  height: 356px;
+}
+
+@media (max-height: 700px) {
+  .cup-behind {
+    visibility: hidden;
+  }
+}
+
+/* ---- Room ---- */
+
+.room-style {
+  height: 48px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-size: 17px;
+  font-weight: 600;
+}
+
+.room-lost {
+  margin: 8px 0 0;
+  font-size: 16px;
+  line-height: 22px;
+  font-weight: 600;
+  color: var(--error);
+  text-align: center;
+}
+
+.lobby {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.lobby > * {
+  flex: none;
+}
+
+.lobby .title {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.room-code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 14px 16px;
+  border-radius: calc(var(--card-radius) * 1px);
+  background: var(--card);
+  box-shadow: var(--card-ring);
+  backdrop-filter: var(--surface-filter);
+}
+
+.room-code p {
+  margin: 0;
+  font-size: 15px;
+  line-height: 20px;
+  color: var(--muted);
+}
+
+.room-code strong {
+  display: block;
+  font-size: 40px;
+  line-height: 46px;
+  letter-spacing: 0.12em;
+  color: var(--text);
+}
+
+.share-button {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: 52px;
+  padding: 0 16px;
+  border: 1.5px solid var(--line);
+  border-radius: calc(var(--radius-small) * 1px);
+  background: transparent;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.share-link {
+  flex-basis: 100%;
+  margin-top: 0;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+.lobby h2 {
+  margin: 24px 0 0;
+  font-size: 20px;
+  line-height: 26px;
+}
+
+.lobby .lead {
+  margin: 2px 0 12px;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+/* As tall as its players, and scrolls when there is no room for them all. */
+.lobby .seats {
+  flex: 0 1 auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  border-radius: calc(var(--card-radius) * 1px);
+  background: var(--card);
+  box-shadow: var(--card-ring);
+  backdrop-filter: var(--surface-filter);
+  list-style: none;
+}
+
+/* Boxes of their own only on short screens and when the phone lies down. */
+.lobby-info,
+.lobby-order {
+  display: contents;
+}
+
+.lobby-info > * {
+  flex: none;
+}
+
+/* Two rows stay in sight however short the screen; the column scrolls for the rest. */
+.lobby .seats:has(.seat + .seat) {
+  min-height: 112px;
+}
+
+.seat {
+  display: flex;
+  align-items: center;
+  height: 56px;
+  padding: 0 4px 0 16px;
+}
+
+.seat + .seat {
+  border-top: 1.5px solid var(--divider);
+}
+
+.seat[data-dragging] {
+  background: var(--highlight);
+}
+
+.seat-position {
+  flex: none;
+  width: 26px;
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.seat-player {
+  flex: 1;
+  min-width: 0;
+}
+
+.seat-name,
+.seat-away {
+  display: block;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.seat-name {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.seat-tag,
+.seat-away {
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.seat-away {
+  line-height: 18px;
+  color: var(--error);
+}
+
+.seat-remove,
+.seat-handle {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.seat-remove {
+  width: 44px;
+  color: var(--muted);
+}
+
+.seat-handle {
+  touch-action: none;
+  cursor: grab;
+}
+
+.lobby-end {
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+.room-waiting {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 68px;
+  margin: 0;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.sheet-style {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 60px;
+  padding: 0 18px;
+}
+
+.sheet-style[aria-pressed="true"] {
+  border-color: var(--accent);
+}
+
+/* ---- Home and room on short phones ---- */
+
+@media (max-height: 700px) {
+  .home-title h1 {
+    margin-top: 4px;
+    font-size: 48px;
+    line-height: 52px;
+  }
+
+  .game .button.home-button {
+    height: auto;
+    min-height: 68px;
+    padding-block: 8px;
+  }
+
+  /* The table's rim reaches past its box: keep it off the text. */
+  .home-title ~ .table-area,
+  .match-view .table-area {
+    margin-block: 20px 12px;
+  }
+
+  .entry,
+  .room {
+    padding-top: calc(8px + env(safe-area-inset-top));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .entry .title,
+  .room .title {
+    margin-top: 4px;
+    font-size: min(var(--title-size), 30px);
+    line-height: 34px;
+  }
+
+  .room-code {
+    margin-top: 12px;
+    padding: 8px 16px;
+  }
+
+  .room-code strong {
+    font-size: 32px;
+    line-height: 38px;
+  }
+
+  .lobby h2 {
+    margin-top: 12px;
+  }
+
+  .lobby .lead {
+    margin-bottom: 8px;
+    font-size: 15px;
+    line-height: 19px;
+  }
+
+  .lobby .button {
+    height: 56px;
+  }
+
+  .lobby .room-waiting {
+    min-height: 56px;
+  }
+}
+
+/* Narrow phones: everything on one line. */
+@media (max-width: 359px) {
+  .entry-tab {
+    font-size: 14px;
+  }
+
+  .room-code {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+
+  .room-code p:not(.share-link) {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  /* Small enough for nearly every code to fit beside the share button. */
+  .room-code strong {
+    font-size: 26px;
+    letter-spacing: 0.02em;
+  }
+
+  .share-button {
+    gap: 6px;
+    padding: 0 10px;
+    font-size: 14px;
+  }
+}
+
+/* ---- Match ---- */
+
+.match-top {
+  flex: none;
+}
+
+.match {
+  overflow-y: auto;
+}
+
+.match main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin-top: 16px;
+  min-height: 0;
+}
+
+.match main > * {
+  flex: none;
+}
+
+.match-view .title {
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+.match-end {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: auto;
+  padding-top: 12px;
+}
+
+/* "Revelar os dados de" a long name takes two lines. */
+.match-end .button.plain {
+  height: auto;
+  min-height: 56px;
+  padding: 8px 12px;
+}
+
+/* For whoever has just become the host. */
+.host-notice {
+  margin: 8px 0 0;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+/* The people on the "Jogadores" sheet. */
+.presence {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Takes the focus when the last one is removed: the outline stays off the names. */
+.presence:focus-visible {
+  outline-offset: 8px;
+}
+
+.presence li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 64px;
+  padding: 4px 0;
+}
+
+.presence li + li {
+  border-top: 1.5px solid var(--sheet-line);
+}
+
+.presence-player {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.presence-name {
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.presence-state {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--sheet-muted);
+}
+
+.presence-state[data-alert] {
+  font-weight: 600;
+  color: var(--error);
+}
+
+/* As wide with the hint as without it, so that the row does not move under the finger. */
+.presence-remove {
+  flex: none;
+  width: 116px;
+  min-height: 48px;
+  padding: 4px 8px;
+  border: 1.5px solid var(--sheet-line);
+  border-radius: calc(var(--radius-small) * 1px);
+  background: transparent;
+  color: var(--sheet-text);
+  font-size: 16px;
+  line-height: 18px;
+  font-weight: 600;
+}
+
+.sheet .room-lost {
+  margin: 0;
+  color: var(--error);
+}
+
+.challenge:disabled,
+.challenge[aria-disabled="true"],
+.match.bid .button:disabled,
+.match.bid .button[aria-disabled="true"] {
+  opacity: 0.45;
+}
+
+.hand-actions .button.primary {
+  flex: 1;
+}
+
+.button.light.challenge {
+  padding: 0 8px;
+}
+
+.challenge .hold-label {
+  display: block;
+  line-height: 1.2;
+}
+
+.challenge .hold-fill {
+  background: var(--hold-fill);
+}
+
+.challenge[data-holding] .hold-fill {
+  transition: transform var(--hold-ms) linear;
+}
+
+.match-wait {
+  margin: 0;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.die {
+  flex: none;
+  overflow: visible;
+}
+
+.bid-choices {
+  margin-top: 22px;
+  padding: 2px;
+}
+
+.bid-choices h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  line-height: 22px;
+}
+
+.bid-count {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+
+.bid-count .button.light {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+}
+
+.bid-count output {
+  font-size: 72px;
+  line-height: 76px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.bid-faces {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.bid-faces button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 84px;
+  padding: 0;
+  border: 0;
+  border-radius: calc(var(--radius-small) * 1px);
+  background: var(--card);
+  box-shadow: var(--card-ring);
+}
+
+.bid-faces button[aria-pressed="true"] {
+  box-shadow: inset 0 0 0 3px var(--accent);
+}
+
+.reveal-who {
+  margin: 0;
+  font-size: 17px;
+  line-height: 24px;
+  color: var(--muted);
+}
+
+.reveal-bid {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.match .reveal-bid .title {
+  margin: 0;
+}
+
+.reveal-trail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+/* A big bid gives up its dice to a scroll before it pushes the buttons off the screen. */
+.match main > .reveal-trail {
+  flex: 0 1 auto;
+  min-height: 52px;
+  overflow-y: auto;
+}
+
+.reveal-count {
+  margin: 10px 0 0;
+  font-size: 17px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.match main > .reveal-hands {
+  flex: 0 1000 auto;
+  min-height: 134px;
+  margin: 18px 0 0;
+  padding: 0;
+  overflow-y: auto;
+  border-radius: calc(var(--card-radius) * 1px);
+  background: var(--card);
+  box-shadow: var(--card-ring);
+  backdrop-filter: var(--surface-filter);
+  list-style: none;
+}
+
+.reveal-hands li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-height: 66px;
+  padding: 6px 14px;
+}
+
+.reveal-hands li + li {
+  border-top: 1.5px solid var(--divider);
+}
+
+.reveal-hands li[data-current] {
+  background: var(--highlight);
+}
+
+/* Never narrower than the name. */
+.reveal-player {
+  flex: 1;
+}
+
+.reveal-name,
+.reveal-note {
+  display: block;
+}
+
+/* A name stays whole: the dice go under it when both don't fit. What happened to them wraps. */
+.reveal-name {
+  white-space: nowrap;
+  font-size: 18px;
+  line-height: 24px;
+  font-weight: 600;
+}
+
+.reveal-note {
+  font-size: 15px;
+  line-height: 20px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+li[data-loses] .reveal-note {
+  font-weight: 700;
+  color: var(--error);
+}
+
+.reveal-dice {
+  display: flex;
+  flex: none;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.reveal-state {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.reveal-state[data-turn] {
+  font-weight: 700;
+  color: var(--text);
+}
+
+.sheet-row {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.sheet-row .sheet-button {
+  flex: 1;
+  height: 60px;
+  font-size: 17px;
+}
+
+/* Narrow phones: smaller dice leave the names room. */
+@media (max-width: 359px) {
+  .reveal-hands li {
+    gap: 4px 6px;
+    padding-inline: 10px;
+  }
+
+  .reveal-dice {
+    gap: 3px;
+  }
+
+  .reveal-dice .die,
+  .reveal-trail .die {
+    width: 23px;
+    height: 23px;
+  }
+}
+
+/* Short phones. */
+@media (max-height: 700px) {
+  /* The table reaches behind these buttons: it must not show through. */
+  .match-view .column.game .button.light {
+    background: linear-gradient(var(--light), var(--light)), var(--bg);
+  }
+
+  .match-view .column.game .button.plain {
+    background: var(--bg);
+  }
+
+  /* Painted where the page's own background is, so the button shows no hills of its own. */
+  .match-view .column.game .button.light,
+  .match-view .column.game .button.plain {
+    background-attachment: fixed;
+  }
+
+  .column.game .challenge:disabled,
+  .column.game .challenge[aria-disabled="true"] {
+    color: var(--muted);
+    opacity: 1;
+  }
+
+  .match {
+    padding-top: calc(8px + env(safe-area-inset-top));
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+  }
+
+  .match main {
+    margin-top: 4px;
+  }
+
+  .match-view .title {
+    font-size: min(var(--title-size), 30px);
+    line-height: 34px;
+  }
+
+  .match-view .room-lost,
+  .room .host-notice,
+  .match-view .host-notice {
+    margin-bottom: 8px;
+  }
+
+  /* The winner's table stops short of "Esperando ... abrir uma nova partida". */
+  .match-view .table-area:has(~ .actions .room-waiting) {
+    margin-bottom: 64px;
+  }
+
+  .match .button {
+    height: 56px;
+  }
+
+  .match .button.plain {
+    height: auto;
+  }
+
+  /* "Segure para duvidar" in two lines. */
+  .game .button.light.challenge {
+    padding: 0 4px;
+    font-size: 15px;
+  }
+
+  .match .room-waiting {
+    min-height: 56px;
+  }
+
+  .bid-choices {
+    margin-top: 10px;
+  }
+
+  .bid-count {
+    margin-bottom: 8px;
+  }
+
+  .bid-count output {
+    font-size: 52px;
+    line-height: 56px;
+  }
+
+  .bid-faces button {
+    height: 56px;
+  }
+
+  .reveal-trail {
+    margin-top: 8px;
+  }
+
+  .reveal-count {
+    margin-top: 4px;
+  }
+
+  .match main > .reveal-hands {
+    margin-top: 8px;
+  }
+}
+
+/* Wider screens have their own background. */
+@media (max-height: 700px) and (min-width: 600px) {
+  .match-view .column.game .button.light {
+    background: linear-gradient(var(--light), var(--light)), var(--bg-desktop);
+    background-attachment: fixed;
+  }
+
+  .match-view .column.game .button.plain {
+    background: var(--bg-desktop);
+    background-attachment: fixed;
+  }
+}
+
+/* iPhones ignore "fixed" and would squeeze the hills into the button: a plain color there. */
+@supports (-webkit-touch-callout: none) {
+  @media (max-height: 700px) {
+    .match-view .column.game .button.light,
+    .match-view .column.game .button.plain {
+      background: var(--sheet);
+    }
+  }
+}
+
+/* The shortest phones: the whole bid in one screen. */
+@media (max-height: 600px) and (orientation: portrait) {
+  .match.bid .title {
+    font-size: 24px;
+    line-height: 28px;
+  }
+
+  .match.bid .lead {
+    font-size: 14px;
+    line-height: 18px;
+  }
+
+  .match.bid .bid-choices {
+    margin-top: 2px;
+  }
+
+  .match.bid output {
+    font-size: 44px;
+    line-height: 48px;
+  }
+
+  .match.bid .bid-faces button {
+    height: 44px;
+  }
+
+  .match.bid .bid-faces .die {
+    width: 36px;
+    height: 36px;
+  }
+
+  /* The new host still sees the way out, under the notice. */
+  .match.bid .host-notice {
+    font-size: 15px;
+    line-height: 19px;
+  }
+
+  .match.bid .bid-choices h2 {
+    line-height: 20px;
+  }
+
+  .match.bid .button.primary {
+    height: 48px;
+  }
+
+  .match.bid .match-end {
+    gap: 8px;
+    padding-top: 4px;
+  }
+
+  .match.bid .button.plain {
+    min-height: 48px;
+  }
+}
+
+/* Short screens: what moves on stays in sight, and the rest gives way. */
+@media (max-height: 600px) {
+  .lobby > .lobby-info {
+    display: flex;
+    flex: 0 1 auto;
+    flex-direction: column;
+    min-height: 96px;
+    /* Room at the sides for focus outlines, which a scrolling box would cut. */
+    margin-inline: -4px;
+    padding-inline: 4px;
+    overflow-y: auto;
+  }
+
+  /* The scrolling box would cut the card's shadow straight. */
+  .lobby-info .room-code {
+    clip-path: inset(0 round calc(var(--card-radius) * 1px));
+  }
+
+  /* The list gives up its height before the room's name and code do. */
+  .lobby .seats {
+    flex-shrink: 1000;
+  }
+
+  /* The two ways on from the result share one row. */
+  .match.reveal .match-end:has(.button + .button) {
+    flex-direction: row;
+    gap: 8px;
+  }
+
+  .match.reveal .match-end:has(.button + .button) .button {
+    flex: 1;
+    min-width: 0;
+    padding: 0 6px;
+    font-size: 16px;
+    line-height: 20px;
+  }
+}
+
+/* Phones lying on their side: the table screens keep the grid of the game, and the others take two columns. */
+@media (max-height: 500px) and (orientation: landscape) {
+  .column.game .match-top {
+    grid-column: 1;
+  }
+
+  .column.match {
+    width: 100%;
+    max-width: 760px;
+    height: 100dvh;
+  }
+
+  .match main {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: repeat(6, auto) 1fr;
+    column-gap: 32px;
+  }
+
+  .match main > * {
+    grid-column: 1;
+  }
+
+  .match main > .match-end {
+    grid-row: 7;
+    align-self: end;
+  }
+
+  .match main > .bid-choices,
+  .match main > .reveal-hands {
+    grid-column: 2;
+    grid-row: 1 / -1;
+    align-self: start;
+    max-height: 100%;
+    margin-top: 0;
+  }
+
+  .home-title ~ .actions {
+    grid-row: 3;
+  }
+
+  .home-title ~ .table-area {
+    margin-block: 0;
+  }
+
+  .match-view .column.game .table-area {
+    margin-block: 0;
+    margin-left: 16px;
+  }
+
+  .match-view .column.game .table-area:has(~ .actions .room-waiting) {
+    margin-left: 72px;
+  }
+
+  .column.entry,
+  .column.room {
+    width: 100%;
+    max-width: 760px;
+    height: 100dvh;
+  }
+
+  /* The title and the two ways in on the left, the form on the right. */
+  .entry main {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: auto auto 1fr;
+    column-gap: 32px;
+  }
+
+  .entry main > * {
+    grid-column: 1;
+  }
+
+  .entry main > form {
+    grid-column: 2;
+    grid-row: 1 / -1;
+  }
+
+  .entry form > .code,
+  .entry form > .field:first-child {
+    margin-top: 4px;
+  }
+
+  .entry form > .field {
+    margin-top: 10px;
+  }
+
+  .entry .code-box {
+    height: 56px;
+  }
+
+  .entry .field input {
+    height: 52px;
+  }
+
+  .entry .button {
+    margin-top: 12px;
+  }
+
+  /* The room on the left, the order of the table on the right. */
+  .lobby {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-rows: minmax(0, 1fr) auto;
+    column-gap: 32px;
+  }
+
+  .lobby > * {
+    grid-column: 1;
+  }
+
+  .lobby > .lobby-info {
+    grid-row: 1;
+    min-height: 0;
+  }
+
+  .lobby > .lobby-order {
+    display: flex;
+    flex-direction: column;
+    grid-column: 2;
+    grid-row: 1 / -1;
+    min-height: 0;
+  }
+
+  .lobby h2 {
+    margin-top: 4px;
+  }
+
+  .lobby-end {
+    grid-row: 2;
+    align-self: end;
+  }
+}
+
+/* The shortest phones lying down (568 x 320): the whole bid and result in one screen. */
+@media (max-height: 380px) and (orientation: landscape) {
+  /* The room's name, code and way to share it, whole above the start button. */
+  .lobby .title {
+    font-size: 22px;
+    line-height: 26px;
+  }
+
+  .lobby .room-code {
+    row-gap: 6px;
+    margin-top: 6px;
+    padding: 6px 10px;
+  }
+
+  .lobby .room-code p {
+    font-size: 14px;
+    line-height: 16px;
+  }
+
+  .lobby .room-code strong {
+    font-size: 28px;
+    line-height: 32px;
+  }
+
+  .lobby .share-button {
+    height: 44px;
+  }
+
+  /* The form starts beside the back button, so the way in stays in sight under a message. */
+  .entry main > form {
+    margin-top: -40px;
+  }
+
+  .entry .code-box,
+  .entry .field input {
+    height: 44px;
+  }
+
+  .entry .button.primary {
+    height: 48px;
+  }
+
+  .entry .entry-error {
+    margin-top: 6px;
+    font-size: 14px;
+    line-height: 18px;
+  }
+
+  .match .host-notice,
+  .match .room-lost {
+    margin: 4px 0 0;
+    font-size: 14px;
+    line-height: 18px;
+  }
+
+  .match-view .title {
+    font-size: 22px;
+    line-height: 26px;
+  }
+
+  .match .lead {
+    font-size: 14px;
+    line-height: 18px;
+  }
+
+  .match main > .reveal-trail {
+    min-height: 29px;
+  }
+
+  .match.bid .bid-choices h2 {
+    margin-bottom: 2px;
+    font-size: 14px;
+    line-height: 18px;
+  }
+
+  .match.bid .bid-count {
+    margin-bottom: 4px;
+  }
+
+  .match.bid .bid-count .button.light,
+  .match.bid .bid-faces button,
+  .match.bid .match-end .button {
+    height: 44px;
+    min-height: 44px;
+  }
+
+  .match.bid .bid-count output {
+    font-size: 36px;
+    line-height: 44px;
+  }
+
+  .match.bid .bid-faces {
+    gap: 6px;
+  }
+
+  .match.bid .bid-faces .die {
+    width: 32px;
+    height: 32px;
+  }
+
+  .match.bid .match-end {
+    gap: 6px;
+    padding-top: 4px;
+  }
+
+  .match.bid .match-end .button {
+    padding-block: 0;
+    font-size: 16px;
+  }
 }

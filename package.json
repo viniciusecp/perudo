@@ -8,13 +8,15 @@
     "start": "next start",
     "lint": "eslint",
     "test": "node --test \"lib/**/*.test.ts\"",
-    "test:e2e": "next build && node --test \"e2e/**/*.test.ts\""
+    "redis": "docker compose up -d --wait",
+    "test:e2e": "npm run redis && next build && node --test \"e2e/**/*.test.ts\""
   },
   "dependencies": {
     "cannon-es": "^0.20.0",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "redis": "^6.4.0",
     "three": "^0.187.0"
   },
   "devDependencies": {

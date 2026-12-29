@@ -1,7 +1,7 @@
 // Hands a style's values to globals.css, as CSS variables on the .app element.
 
 import type { CSSProperties } from "react";
-import type { PickerTheme, UiTheme } from "@/lib/themes";
+import type { PickerTheme, Theme, UiTheme } from "@/lib/themes";
 
 /** Colors, type and shapes of the game screen. */
 export function gameVariables(ui: UiTheme): CSSProperties {
@@ -37,6 +37,35 @@ export function gameVariables(ui: UiTheme): CSSProperties {
     "--sheet-line": ui.sheetLine,
     "--sheet-radius": ui.sheetRadius,
     "--focus": ui.primary,
+  } as CSSProperties;
+}
+
+/** The online screens: the game's, plus what only they have. */
+export function roomVariables({ ui, room, dice }: Theme): CSSProperties {
+  return {
+    ...gameVariables(ui),
+    "--bg": room.background ?? ui.background,
+    "--bg-desktop": room.backgroundDesktop ?? ui.backgroundDesktop,
+    "--muted": room.muted ?? ui.muted,
+    "--sheet": room.sheet ?? ui.sheet,
+    "--option-on": room.primaryStrong ?? ui.optionOn,
+    "--primary-strong": room.primaryStrong ?? ui.primary,
+    "--focus": room.focus ?? ui.primary,
+    "--error": room.error,
+    "--accent": room.accent,
+    "--field": room.field,
+    "--field-line": room.fieldLine,
+    "--card": room.card,
+    "--card-ring": room.cardShadow,
+    "--card-radius": room.cardRadius,
+    "--divider": room.divider,
+    "--highlight": room.highlight,
+    "--hold-fill": room.holdFill,
+    "--die": dice.face.lit,
+    "--die-pip": dice.pip,
+    "--die-ace": dice.ace,
+    "--die-line": room.dieLine,
+    "--die-empty": room.dieEmpty,
   } as CSSProperties;
 }
 

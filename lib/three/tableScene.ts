@@ -11,6 +11,7 @@ import {
   type Material,
   Mesh,
   MeshBasicMaterial,
+  type MeshLambertMaterial,
   PerspectiveCamera,
   PlaneGeometry,
   RingGeometry,
@@ -195,13 +196,13 @@ function add(group: Group, geometry: BufferGeometry, material: Material, transpa
 /** Face values in the order of a box geometry's sides: +x, -x, +y, -y, +z, -z. */
 const FACE_ORDER = [2, 5, 1, 6, 4, 3];
 
-function faceTexture(value: number, theme: DiceTheme): Texture {
+function faceTexture(value: number, theme: DiceTheme, plainAce = false): Texture {
   const size = 256;
   const texture = canvasTexture(size, size, (ctx) => {
     ctx.fillStyle = theme.face.lit;
     ctx.fillRect(0, 0, size, size);
     const diameter = ((value === 1 ? theme.aceSize : theme.pipSize) / DIE_SIZE) * size;
-    ctx.fillStyle = value === 1 ? theme.ace : theme.pip;
+    ctx.fillStyle = value === 1 && !plainAce ? theme.ace : theme.pip;
     for (const [x, y] of PIPS[value]) {
       ctx.beginPath();
       ctx.arc(x * size, y * size, diameter / 2, 0, Math.PI * 2);
@@ -213,7 +214,7 @@ function faceTexture(value: number, theme: DiceTheme): Texture {
 }
 
 /** One for each side of a die, in FACE_ORDER. */
-function buildDiceMaterials(theme: DiceTheme): Material[] {
+function buildDiceMaterials(theme: DiceTheme): MeshLambertMaterial[] {
   // Translucent dice show their far faces (and pips) through the near ones, as in the design.
   const translucent = theme.opacity < 1;
   return FACE_ORDER.map((value) => {
@@ -280,12 +281,15 @@ export class TableScene {
   private readonly dice: Mesh[] = [];
   private readonly diceShadows: Blob[] = [];
   private readonly cupShadow: Blob;
-  private readonly diceMaterials: Material[];
+  private readonly diceMaterials: MeshLambertMaterial[];
+  private readonly diceTheme: Theme["dice"];
+  private plainAce = false;
   /** Dice under a see-through cup are faded out, so covered dice stay hidden. */
   private readonly seeThroughCup: boolean;
   private readonly diceOpacity: number;
 
   constructor(theme: Theme) {
+    this.diceTheme = theme.dice;
     this.seeThroughCup = parseColor(theme.cup.bodyTop).alpha < 1;
     this.diceOpacity = theme.dice.opacity;
     this.scene.add(createLight());
@@ -308,6 +312,15 @@ export class TableScene {
     }
     this.cupShadow = new Blob(blobTexture, theme.shadow, 1.4);
     this.scene.add(this.cupShadow.mesh);
+  }
+
+  /** Draws the 1 in the color of the other numbers, or back in its own. */
+  setPlainAce(plainAce: boolean) {
+    if (this.plainAce === plainAce) return;
+    this.plainAce = plainAce;
+    const material = this.diceMaterials[FACE_ORDER.indexOf(1)];
+    material.map?.dispose();
+    material.map = material.emissiveMap = faceTexture(1, this.diceTheme, plainAce);
   }
 
   /** Moves everything to a pose. */

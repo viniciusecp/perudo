@@ -5,6 +5,7 @@ import {
   COVER_MS,
   UNCOVER_MS,
   coverPose,
+  nextCover,
   CUP_DIE_SCALE,
   CUP_FLOOR,
   CUP_HEIGHT,
@@ -23,7 +24,7 @@ import {
 } from "./choreography.ts";
 import { pilesOf } from "./piles.ts";
 import { LID_HEIGHT } from "./cupPhysics.ts";
-import { randomRoll, type DiceRoll } from "../game.ts";
+import { createGame, randomRoll, type DiceRoll, type GameState } from "../game.ts";
 import { THEMES } from "../themes.ts";
 
 const roll: DiceRoll = { faces: [1, 2, 3, 4, 5], spins: [10, -20, 0, 25, -5] };
@@ -253,4 +254,15 @@ test("dice land on the table, not outside it", () => {
       }
     }
   }
+});
+
+test("the cup moves over the dice on the table, never over others not yet shown", () => {
+  const onTable: GameState = { ...createGame(), phase: "table", roll: { ...roll } };
+  const covered = { ...onTable, covered: true };
+  assert.deepEqual(nextCover(null, onTable, covered, 7, false), { start: 7, covering: true });
+  assert.deepEqual(nextCover(null, covered, onTable, 7, false), { start: 7, covering: false });
+  // Shaken in another window of the same player: new dice, already covered. A move under way stops too.
+  const others = { ...covered, roll: { ...roll } };
+  assert.equal(nextCover(null, onTable, others, 7, false), null);
+  assert.equal(nextCover({ start: 0, covering: true }, covered, others, 7, false), null);
 });

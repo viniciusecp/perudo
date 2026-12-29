@@ -19,7 +19,7 @@ after(() => app.close());
 async function allKept(page: Page) {
   await page.evaluate(async () => {
     await navigator.serviceWorker.ready;
-    const kept = async () => (await Promise.all(["/", "/jogar", "/estilo"].map((page) => caches.match(page)))).every(Boolean);
+    const kept = async () => (await Promise.all(["/", "/jogar", "/estilo", "/online", "/sala"].map((page) => caches.match(page)))).every(Boolean);
     while (!(await kept()) || !navigator.serviceWorker.controller) await new Promise((r) => setTimeout(r, 50));
   });
   await page.waitForLoadState("networkidle");
@@ -33,6 +33,29 @@ async function reopen() {
   assert.equal((await dice(page)).length, 5);
   return Date.now() - start;
 }
+
+test("without internet the home screen says so, and only the offline game is on", { timeout: 30_000 }, async () => {
+  const context = await newPhone(app, { offline: true });
+  try {
+    const home = await context.newPage();
+    await home.goto(app.url);
+    await allKept(home);
+    const online = button(home, "Jogar online");
+    const notice = home.getByText("Sem internet. O jogo offline funciona normalmente.");
+    assert.equal(await online.isEnabled(), true);
+    await context.setOffline(true); // live, on the open screen
+    await notice.waitFor();
+    assert.equal(await online.isDisabled(), true);
+    await home.reload(); // and when opened like that
+    await notice.waitFor();
+    assert.equal(await online.isDisabled(), true);
+    await context.setOffline(false);
+    await notice.waitFor({ state: "detached" });
+    assert.equal(await online.isEnabled(), true);
+  } finally {
+    await context.close();
+  }
+});
 
 test("a server error opens the saved app, now and later", { timeout: 30_000 }, async () => {
   app.setNetwork("error");
@@ -49,7 +72,11 @@ test("a stuck network opens the saved app after a short wait", { timeout: 30_000
 test("the page is kept with every file it needs", { timeout: 30_000 }, async () => {
   app.setNetwork("ok");
   const missing = await page.evaluate(async () => {
-    const loaded = performance.getEntriesByType("resource").map((entry) => entry.name);
+    // Page data ("_rsc") is never kept, on purpose: see public/sw.js.
+    const loaded = performance
+      .getEntriesByType("resource")
+      .map((entry) => entry.name)
+      .filter((url) => !new URL(url).searchParams.has("_rsc"));
     const checks = loaded.map(async (url) => ((await caches.match(url)) ? null : url));
     return (await Promise.all(checks)).filter(Boolean);
   });
@@ -91,8 +118,17 @@ for (const network of ["error", "stuck"] as const) {
     await page.goto(`${app.url}estilo`);
     await change(/^Continuar com/, "Ver meus dados");
 
+    await page.goto(`${app.url}online?codigo=K7P4`); // a link to a room, with its code
+    await button(page, "Criar uma sala").waitFor();
+    assert.equal(await page.getByLabel("Código da sala").inputValue(), "K7P4");
+    await page.goto(`${app.url}sala`); // no room saved: on to the entry screen
+    await button(page, "Criar uma sala").waitFor();
+
     await page.evaluate(() => localStorage.clear());
     await page.goto(app.url);
+    await change("Jogar online", "Criar uma sala");
+    await page.goto(app.url);
+    await change("Jogar offline", /^Jogar com/);
     await change(/^Jogar com/, "Chacoalhar");
     await shake(page);
     app.setNetwork("ok");
@@ -178,7 +214,7 @@ test("going back to a page the browser froze never saves its old game over the c
       window.addEventListener("pageshow", (event) => {
         if (!event.persisted) return;
         setTimeout(() => {
-          const visible = document.querySelector(".app")!.checkVisibility({ visibilityProperty: true });
+          const visible = [...document.querySelectorAll(".app")].some((app) => app.checkVisibility({ visibilityProperty: true }));
           sessionStorage.setItem("touched", visible ? "visible" : "hidden");
           document.querySelector<HTMLElement>(".hand-actions button")!.click();
         }, 300);

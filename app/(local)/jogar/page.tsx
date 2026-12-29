@@ -8,7 +8,7 @@ import { useLocalGame } from "@/components/LocalGame";
 import { gameVariables } from "@/components/themeVariables";
 
 export default function Play() {
-  const { theme, game, dispatch, start, changeStyle } = useLocalGame();
+  const { theme, game, dispatch, start, changeStyle, goHome } = useLocalGame();
   const router = useRouter();
   /** Times this page was left. */
   const [visit, setVisit] = useState(0);
@@ -31,7 +31,7 @@ export default function Play() {
 
   return (
     <AppShell style={gameVariables(theme.ui)}>
-      <GameScreen key={visit} theme={theme} state={game} dispatch={dispatch} onChangeStyle={changeStyle} />
+      <GameScreen key={visit} theme={theme} state={game} dispatch={dispatch} onChangeStyle={changeStyle} onHome={goHome} />
     </AppShell>
   );
 }

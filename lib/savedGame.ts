@@ -2,7 +2,8 @@
 // in the middle of a game does not lose it.
 
 import { MAX_DICE, createGame, type Choice, type GameState, type Phase } from "./game.ts";
-import { THEMES, type ThemeId } from "./themes.ts";
+import { ROOM_CODE_PATTERN, ROOM_STORAGE_KEY, ROOM_VERSION } from "./online/savedRoom.ts";
+import { DEFAULT_THEME, THEMES, type ThemeId } from "./themes.ts";
 
 export const STORAGE_KEY = "perudo";
 /** Change it when the saved format changes, so older saves are ignored. */
@@ -131,15 +132,48 @@ export function clearSavedGame() {
   }
 }
 
+/** A style chosen online that storage refused to keep: it lasts as long as this page. */
+let unsavedTheme: ThemeId | null = null;
+
 /**
- * Runs before the local game's pages are painted. With something saved, hides
- * the prerendered screen until React shows the right one, over the color of the
- * saved style. With a game saved, "/" goes straight to it, and stays hidden
- * until it gets there.
+ * The saved style, read again each time: the online screens have no game of
+ * their own to keep, and another screen may have changed it.
  */
-export const RESUME_SCRIPT = `try{var s=JSON.parse(localStorage.getItem("${STORAGE_KEY}")),c=${JSON.stringify(
+export function savedThemeId(): ThemeId {
+  if (unsavedTheme) return unsavedTheme;
+  try {
+    return parse(localStorage.getItem(STORAGE_KEY))?.themeId ?? DEFAULT_THEME;
+  } catch {
+    return DEFAULT_THEME;
+  }
+}
+
+/** The same save with another style: the game in it is left exactly as it was. */
+export function withTheme(text: string | null, themeId: ThemeId): string {
+  return text && parse(text) ? JSON.stringify({ ...JSON.parse(text), themeId }) : serialize({ themeId, game: null });
+}
+
+export function saveThemeId(themeId: ThemeId) {
+  try {
+    localStorage.setItem(STORAGE_KEY, withTheme(localStorage.getItem(STORAGE_KEY), themeId));
+    unsavedTheme = null;
+  } catch {
+    unsavedTheme = themeId;
+  }
+}
+
+/** The address of the home screen that does not go on to a saved game. */
+export const HOME_URL = "/?inicio";
+
+/**
+ * Runs before the pages are painted. With something saved, hides the prerendered
+ * screen until React shows the right one, over the color of the saved style.
+ * Opening the app ("/") goes straight to the room the phone is in or, with none,
+ * to the saved game, and stays hidden until it gets there.
+ */
+export const RESUME_SCRIPT = `try{var d=document.documentElement,g=function(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},t=${JSON.stringify(
   Object.fromEntries(Object.values(THEMES).map((theme) => [theme.id, theme.ui.themeColor])),
-)}[s.themeId];if(c&&s.version===${VERSION}){var d=document.documentElement;d.dataset.resuming="";d.style.background=c;if(location.pathname==="/"&&s.game&&/^(ready|table|end)$/.test(s.game.phase)){d.dataset.resuming="leaving";location.replace("/jogar")}}}catch(e){}`;
+)},s=g("${STORAGE_KEY}"),r=g("${ROOM_STORAGE_KEY}"),c=s&&s.version===${VERSION}&&t[s.themeId];if(c){d.dataset.resuming="";d.style.background=c}if(location.pathname==="/"&&!location.search){var to=r&&r.version===${ROOM_VERSION}&&new RegExp("${ROOM_CODE_PATTERN}").test(r.code)?"/sala":c&&s.game&&/^(ready|table|end)$/.test(s.game.phase)?"/jogar":"";if(to){d.dataset.resuming="leaving";d.style.background=c||t["${DEFAULT_THEME}"];location.replace(to)}}}catch(e){}`;
 
 /** Shows the page again, once what RESUME_SCRIPT hid is the right screen. */
 export function finishResuming() {

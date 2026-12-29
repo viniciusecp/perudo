@@ -1,7 +1,7 @@
 import { after, before, describe, test } from "node:test";
 import assert from "node:assert/strict";
 import type { Page } from "playwright-core";
-import { button, dice, endRound, hold, launchBrowser, newPhone, nextRound, play, round, shake, startApp, title, type TestApp } from "./helpers.ts";
+import { button, dice, endRound, hold, holdAway, launchBrowser, newPhone, nextRound, play, round, shake, startApp, title, type TestApp } from "./helpers.ts";
 
 let app: TestApp;
 before(async () => {
@@ -14,6 +14,13 @@ const blockStorage = () => {
 };
 
 const path = (page: Page) => new URL(page.url()).pathname;
+
+/** From opening the app to the style screen, with no game yet. */
+async function chooseOffline(page: Page) {
+  await page.goto(app.url);
+  await button(page, "Jogar offline").click();
+  await button(page, /^Jogar com/).waitFor();
+}
 
 async function openStyles(page: Page) {
   await button(page, "Ver regras").click();
@@ -39,7 +46,7 @@ function phoneTest(name: string, options: Parameters<typeof newPhone>[1], run: (
 
 describe("telas", { concurrency: 4 }, () => {
   phoneTest("closing the app in the middle of a game does not lose it", {}, async (page) => {
-    await page.goto(app.url);
+    await chooseOffline(page);
     await button(page, /Mono redondo/).click();
     await button(page, "Jogar com Mono redondo").click();
     await shake(page);
@@ -60,6 +67,19 @@ describe("telas", { concurrency: 4 }, () => {
     await button(page, "Chacoalhar 3 dados").waitFor();
   });
 
+  for (const pointer of ["finger", "mouse"] as const) {
+    phoneTest(`sliding off a hold button keeps the hold, and letting go early still cancels (${pointer})`, {}, async (page) => {
+      await play(page, app);
+      await shake(page);
+      await holdAway(page, /^Terminar rodada/, pointer, 400);
+      await button(page, /^Segure para terminar/).waitFor();
+      await page.waitForTimeout(1300); // long enough for a hold that was not given up
+      await button(page, "Tampar").waitFor();
+      await holdAway(page, /^Terminar rodada/, pointer, 1400);
+      await button(page, "Tirar um").waitFor();
+    });
+  }
+
   phoneTest("the style screen does not flash before a saved game opens", {}, async (page) => {
     await play(page, app);
     await page.route("**/*.js", (route) => route.abort()); // what is painted before the app itself runs
@@ -78,7 +98,7 @@ describe("telas", { concurrency: 4 }, () => {
   });
 
   phoneTest("without a game, the chosen style is remembered", {}, async (page) => {
-    await page.goto(app.url);
+    await chooseOffline(page);
     await button(page, /Vidro líquido/).click();
     await page.reload();
     await button(page, "Jogar com Vidro líquido").waitFor();
@@ -87,6 +107,8 @@ describe("telas", { concurrency: 4 }, () => {
   phoneTest("a game that breaks the app can be left behind", {}, async (page) => {
     await play(page, app);
     await shake(page);
+    const room = JSON.stringify({ version: 1, name: "Ana", code: "ZZZZ" });
+    await page.evaluate((saved) => localStorage.setItem("perudo-online", saved), room);
     // Only the game screen uses it, so this breaks the app each time the saved game opens.
     await page.addInitScript(() => {
       window.ResizeObserver = class {
@@ -102,6 +124,7 @@ describe("telas", { concurrency: 4 }, () => {
     assert.equal(await title(page), "Algo deu errado");
     await hold(page, /^Nova partida/);
     await button(page, /^Jogar com/).waitFor();
+    assert.equal(await page.evaluate(() => localStorage.getItem("perudo-online")), room, "the room has nothing to do with it");
   });
 
   phoneTest("a broken save does not stop the app", {}, async (page) => {
@@ -169,6 +192,18 @@ describe("telas", { concurrency: 4 }, () => {
     assert.deepEqual(await dice(page), hand);
   });
 
+  phoneTest("the style screen opens at its top, even after it was scrolled", { width: 320, height: 568 }, async (page) => {
+    const scrolled = () => page.locator(".picker").evaluate((picker) => picker.scrollTop);
+    await chooseOffline(page);
+    await button(page, /^Jogar com/).scrollIntoViewIfNeeded();
+    assert.ok((await scrolled()) > 0);
+    await button(page, /^Jogar com/).click();
+    await shake(page);
+    await openStyles(page);
+    await page.waitForTimeout(300);
+    assert.equal(await scrolled(), 0);
+  });
+
   phoneTest("the table comes back after the phone drops the 3D drawing", {}, async (page) => {
     await play(page, app);
     await shake(page);
@@ -205,7 +240,7 @@ describe("telas", { concurrency: 4 }, () => {
     const waitForLocks = (count: number) =>
       page.waitForFunction((n) => (window as unknown as { locks: unknown[] }).locks.length === n, count);
 
-    await page.goto(app.url);
+    await chooseOffline(page);
     assert.deepEqual(await held(), []);
     await button(page, /^Jogar com/).click();
     await waitForLocks(1);
@@ -233,7 +268,7 @@ describe("telas", { concurrency: 4 }, () => {
   phoneTest("opening the app with a saved game goes straight to it", {}, async (first) => {
     // Another tab of the same phone, so that its history starts with this opening.
     const page = await first.context().newPage();
-    // Notes whether the style screen was ever in sight at "/".
+    // Notes whether the home screen was ever in sight at "/".
     await page.addInitScript(() => {
       const look = () => {
         const app = document.querySelector(".app");
@@ -247,6 +282,7 @@ describe("telas", { concurrency: 4 }, () => {
     const seen = () => page.evaluate(() => sessionStorage.getItem("seen"));
     await page.goto(app.url);
     await page.waitForFunction(() => sessionStorage.getItem("seen") === "yes"); // with nothing saved, it is
+    await button(page, "Jogar offline").click();
     await button(page, /^Jogar com/).click();
     await shake(page);
     await page.evaluate(() => sessionStorage.clear());
@@ -270,11 +306,47 @@ describe("telas", { concurrency: 4 }, () => {
   phoneTest("no page shows the wrong screen before the app runs", {}, async (page) => {
     await play(page, app);
     await page.route("**/*.js", (route) => route.abort());
-    for (const address of ["", "jogar", "estilo"]) {
+    for (const address of ["", "jogar", "estilo", "online", "sala"]) {
       await page.goto(app.url + address);
+      // "/" goes on to the game, and "/sala" without a room waits for the app to run.
       await page.waitForURL(app.url + (address || "jogar"));
       assert.equal(await page.locator(".app").isVisible(), false, `/${address}`);
     }
+  });
+
+  phoneTest("going back to the home screen gives the game up, but not the style", {}, async (page) => {
+    await chooseOffline(page);
+    await button(page, /Vidro líquido/).click();
+    await button(page, "Jogar com Vidro líquido").click();
+    await shake(page);
+    await button(page, "Ver regras").click();
+    await button(page, /^Voltar ao início/).click(); // a tap is not enough
+    await button(page, "Segure para voltar").waitFor();
+    assert.equal(path(page), "/jogar");
+    await hold(page, /^(Voltar ao início|Segure para voltar)/);
+    await button(page, "Jogar offline").waitFor();
+    assert.equal(path(page), "/");
+    await page.waitForFunction(() => document.activeElement?.textContent === "Perudo", undefined, { timeout: 5000 });
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem("perudo")!));
+    assert.deepEqual([saved.themeId, saved.game], ["glass", null]);
+
+    await page.reload();
+    await button(page, "Jogar offline").waitFor();
+    assert.equal(path(page), "/");
+    await button(page, "Jogar offline").click();
+    await button(page, "Jogar com Vidro líquido").click();
+    await button(page, "Chacoalhar").waitFor(); // a new game
+  });
+
+  phoneTest("the game can be given up with storage blocked", {}, async (page) => {
+    await page.addInitScript(blockStorage);
+    await play(page, app);
+    await shake(page);
+    await button(page, "Ver regras").click();
+    await hold(page, /^(Voltar ao início|Segure para voltar)/);
+    await button(page, "Jogar offline").click();
+    await button(page, /^Jogar com/).click();
+    await button(page, "Chacoalhar").waitFor();
   });
 
   phoneTest("each page opens and reloads on its own", {}, async (page) => {

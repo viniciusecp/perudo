@@ -28,9 +28,10 @@ interface GameScreenProps {
   state: GameState;
   dispatch: Dispatch<GameAction>;
   onChangeStyle: () => void;
+  onHome: () => void;
 }
 
-export function GameScreen({ theme, state, dispatch, onChangeStyle }: GameScreenProps) {
+export function GameScreen({ theme, state, dispatch, onChangeStyle, onHome }: GameScreenProps) {
   const [rulesOpen, setRulesOpen] = useState(false);
   const [correcting, setCorrecting] = useState(false);
   useWakeLock();
@@ -149,7 +150,7 @@ export function GameScreen({ theme, state, dispatch, onChangeStyle }: GameScreen
         </div>
       </GameTable>
 
-      {rulesOpen && <RulesSheet onClose={closeRules} onChangeStyle={onChangeStyle} onRestart={restart} />}
+      {rulesOpen && <RulesSheet onClose={closeRules} onChangeStyle={onChangeStyle} onRestart={restart} onHome={onHome} />}
       {correcting && lastChoice !== null && state.previousCount !== null && (
         <CorrectionSheet
           previousCount={state.previousCount}

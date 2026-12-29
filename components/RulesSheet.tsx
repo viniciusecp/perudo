@@ -7,6 +7,7 @@ interface RulesSheetProps {
   onClose: () => void;
   onChangeStyle: () => void;
   onRestart: () => void;
+  onHome: () => void;
 }
 
 const RULES = [
@@ -28,8 +29,8 @@ const RULES = [
   },
 ];
 
-/** The rules, plus the actions for the whole game: change its style or start over. */
-export function RulesSheet({ onClose, onChangeStyle, onRestart }: RulesSheetProps) {
+/** The rules, plus the actions for the whole game: change its style, start over or give it up. */
+export function RulesSheet({ onClose, onChangeStyle, onRestart, onHome }: RulesSheetProps) {
   return (
     <Sheet title="Como se joga" closeLabel="Fechar regras" onClose={onClose}>
       {RULES.map((rule) => (
@@ -44,6 +45,9 @@ export function RulesSheet({ onClose, onChangeStyle, onRestart }: RulesSheetProp
         </button>
         <HoldButton className="sheet-button" hint="Segure para recomeçar" onConfirm={onRestart}>
           Recomeçar partida
+        </HoldButton>
+        <HoldButton className="sheet-button" hint="Segure para voltar" onConfirm={onHome}>
+          Voltar ao início
         </HoldButton>
       </div>
     </Sheet>

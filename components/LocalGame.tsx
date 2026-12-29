@@ -6,6 +6,7 @@ import {
   use,
   useCallback,
   useEffect,
+  useLayoutEffect,
   useReducer,
   useRef,
   useState,
@@ -29,6 +30,8 @@ interface LocalGame {
   /** From the game to the style screen, and back. */
   changeStyle: () => void;
   backToGame: () => void;
+  /** Gives the game up and opens the home screen; the style stays. */
+  goHome: () => void;
 }
 
 const LocalGameContext = createContext<LocalGame | null>(null);
@@ -83,8 +86,9 @@ function GameOnDevice({ saved, children }: { saved: SavedGame | null; children: 
     return () => window.removeEventListener("pageshow", onShow);
   }, []);
 
-  // From here on the right screen is showing (see RESUME_SCRIPT).
-  useEffect(() => {
+  // From here on the right screen is showing (see RESUME_SCRIPT). Before the other
+  // effects of the page, which can't put the focus on what is hidden.
+  useLayoutEffect(() => {
     if (saved) finishResuming();
   }, [saved]);
 
@@ -106,8 +110,15 @@ function GameOnDevice({ saved, children }: { saved: SavedGame | null; children: 
     else router.replace("/jogar");
   }, [router]);
 
+  const goHome = useCallback(() => {
+    openedFromGame.current = false;
+    dispatch({ type: "restart" });
+    setPlaying(false);
+    router.replace("/");
+  }, [router]);
+
   return (
-    <LocalGameContext value={{ theme, setThemeId, game, dispatch, playing, start, changeStyle, backToGame }}>
+    <LocalGameContext value={{ theme, setThemeId, game, dispatch, playing, start, changeStyle, backToGame, goHome }}>
       {children}
     </LocalGameContext>
   );

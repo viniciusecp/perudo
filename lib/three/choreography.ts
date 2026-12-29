@@ -13,7 +13,7 @@
 // table (see choreography.test.ts).
 
 import { Matrix4, Quaternion, Vector3 } from "three";
-import type { DiceRoll, Phase } from "../game.ts";
+import type { DiceRoll, GameState, Phase } from "../game.ts";
 import { CupPhysics, LID_HEIGHT, type PileDie } from "./cupPhysics.ts";
 import { CUP_DIE_SCALE, CUP_HEIGHT, HALF_DIE, fromDesign, type Pose, type Vec3 } from "./dimensions.ts";
 
@@ -526,6 +526,26 @@ function huddledDie(input: SceneInput, die: number, t: number): DiePose {
   const rotation = restingRotation(input.roll, die);
   const position = new Vector3(center.x + Math.cos(angle) * radius, HALF_DIE * scale, center.z + Math.sin(angle) * radius);
   return { position, rotation, lift: 0, scale };
+}
+
+/** The cup on its way over the dice or off them, since `start`. */
+export interface Cover {
+  start: number;
+  covering: boolean;
+}
+
+/** The cup's move once the state changes: a new one, the one under way or none. */
+export function nextCover(
+  cover: Cover | null,
+  previous: GameState | null,
+  state: GameState,
+  now: number,
+  reducedMotion: boolean,
+): Cover | null {
+  // It only moves over dice already there: with others, it would show them before it is down.
+  if (previous?.phase !== "table" || state.phase !== "table" || previous.roll !== state.roll) return null;
+  if (previous.covered === state.covered || reducedMotion) return cover;
+  return { start: now, covering: state.covered };
 }
 
 /** The cup covering the dice (`covering`) or lifting off them, `t` ms after the tap. */

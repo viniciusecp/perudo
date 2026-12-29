@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { CloseIcon } from "./icons";
 
 interface SheetProps {
@@ -16,8 +16,10 @@ interface SheetProps {
  * the rest of the screen inert while it is open.
  */
 export function Sheet({ title, closeLabel, onClose, children }: SheetProps) {
+  // Read before the sheet takes the focus, to give it back.
+  const [opener] = useState(() => document.activeElement as HTMLElement | null);
+
   useEffect(() => {
-    const opener = document.activeElement as HTMLElement | null;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
@@ -26,7 +28,7 @@ export function Sheet({ title, closeLabel, onClose, children }: SheetProps) {
       window.removeEventListener("keydown", onKey);
       opener?.focus();
     };
-  }, [onClose]);
+  }, [onClose, opener]);
 
   return (
     <div

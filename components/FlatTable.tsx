@@ -4,7 +4,7 @@ import type { DiceTheme, Theme } from "@/lib/themes";
 
 const SIDE = 78;
 
-function Die({ face, theme }: { face: number; theme: DiceTheme }) {
+function Die({ face, theme, plainAce }: { face: number; theme: DiceTheme; plainAce?: boolean }) {
   const ace = face === 1;
   return (
     <svg viewBox={`-2 -2 ${SIDE + 4} ${SIDE + 4}`}>
@@ -15,7 +15,7 @@ function Die({ face, theme }: { face: number; theme: DiceTheme }) {
           cx={x * SIDE}
           cy={y * SIDE}
           r={(ace ? theme.aceSize : theme.pipSize) / 2}
-          fill={ace ? theme.ace : theme.pip}
+          fill={ace && !plainAce ? theme.ace : theme.pip}
         />
       ))}
     </svg>
@@ -23,7 +23,7 @@ function Die({ face, theme }: { face: number; theme: DiceTheme }) {
 }
 
 /** The table without 3D, for devices that can't draw it. Screen readers get the dice from GameTable's list. */
-export function FlatTable({ theme, state }: { theme: Theme; state: GameState }) {
+export function FlatTable({ theme, state, plainAce }: { theme: Theme; state: GameState; plainAce?: boolean }) {
   if (state.phase === "out") return null;
 
   const inCup = state.phase === "ready" || state.phase === "rolling";
@@ -47,7 +47,7 @@ export function FlatTable({ theme, state }: { theme: Theme; state: GameState }) 
   return (
     <div className="flat-dice" aria-hidden="true">
       {state.roll.faces.slice(0, diceAfterChoice(state)).map((face, i) => (
-        <Die key={i} face={face} theme={theme.dice} />
+        <Die key={i} face={face} theme={theme.dice} plainAce={plainAce} />
       ))}
     </div>
   );

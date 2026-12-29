@@ -5,10 +5,11 @@
 //   given up on when too slow, so that Next.js loads the whole page instead.
 // - Built files (/_next/static) and the style pictures: cache first; their names change with their content.
 // - Everything else (icons, manifest): the cached copy, renewed for next time, as their names never change.
+// - /api/ (the online game): none of its business, never touched nor kept.
 
-const CACHE = "perudo-v4";
+const CACHE = "perudo-v5";
 /** The app's pages, all kept, and renewed together. */
-const PAGES = ["/", "/jogar", "/estilo"];
+const PAGES = ["/", "/jogar", "/estilo", "/online", "/sala"];
 /** How long the network may take to answer before the cached page opens instead. */
 const PAGE_TIMEOUT_MS = 2000;
 /** After giving up on the network, how long saved pages open without waiting for it again. */
@@ -17,6 +18,8 @@ const SLOW_NETWORK_MS = 10_000;
 const NAMED_BY_CONTENT = /^\/(_next\/static|styles)\//;
 /** Scripts and styles of a build. */
 const BUILD_FILES = "/_next/static/chunks/";
+/** The server's answers: live, and one of them never ends (the room's events). */
+const API = "/api/";
 
 /** Keeping new pages and clearing old files take turns, so one never undoes the other. */
 let lastTask = Promise.resolve();
@@ -113,9 +116,9 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("message", (event) => {
   if (event.data?.type !== "cache-urls" || !Array.isArray(event.data.urls)) return;
   const urls = event.data.urls.filter((url) => {
-    const { origin, searchParams } = new URL(url, self.location.origin);
+    const { origin, pathname, searchParams } = new URL(url, self.location.origin);
     // "_rsc" marks page data (see fetchPageData), which is never kept.
-    return origin === self.location.origin && !searchParams.has("_rsc");
+    return origin === self.location.origin && !pathname.startsWith(API) && !searchParams.has("_rsc");
   });
   event.waitUntil(
     caches
@@ -129,7 +132,7 @@ self.addEventListener("fetch", (event) => {
   const request = event.request;
   if (request.method !== "GET") return;
   const url = new URL(request.url);
-  if (url.origin !== self.location.origin) return;
+  if (url.origin !== self.location.origin || url.pathname.startsWith(API)) return;
 
   if (request.mode === "navigate") {
     // Other addresses (there are none in the app) go straight to the network.

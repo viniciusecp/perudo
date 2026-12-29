@@ -12,6 +12,10 @@ interface GameTableProps {
   dispatch: Dispatch<GameAction>;
   /** Something is open over the screen. */
   inert?: boolean;
+  /** The 1 looks like any other number: it is not wild in this round. */
+  plainAce?: boolean;
+  /** Whose dice these are, said to screen readers. */
+  diceLabel?: string;
   /** What goes above the table... */
   children: ReactNode;
   /** ...and below it. */
@@ -19,8 +23,9 @@ interface GameTableProps {
 }
 
 /** The table with the cup and the dice, in 3D or flat, between what the screen puts above and below. */
-export function GameTable({ theme, state, dispatch, inert, children, actions }: GameTableProps) {
-  const { canvas, area, drawable } = useTableRenderer(theme, state, dispatch);
+export function GameTable(props: GameTableProps) {
+  const { theme, state, dispatch, inert, plainAce, diceLabel = "Seus dados", children, actions } = props;
+  const { canvas, area, drawable } = useTableRenderer(theme, state, dispatch, plainAce);
   const showsDice = (state.phase === "table" && !state.covered) || state.phase === "end";
   const visibleFaces = showsDice ? state.roll.faces.slice(0, diceAfterChoice(state)) : [];
 
@@ -32,7 +37,7 @@ export function GameTable({ theme, state, dispatch, inert, children, actions }: 
           {children}
 
           {visibleFaces.length > 0 && (
-            <ul className="visually-hidden" aria-label="Seus dados">
+            <ul className="visually-hidden" aria-label={diceLabel}>
               {visibleFaces.map((face, i) => (
                 <li key={i}>Dado {face}</li>
               ))}
@@ -40,7 +45,7 @@ export function GameTable({ theme, state, dispatch, inert, children, actions }: 
           )}
 
           <div ref={area} className="table-area">
-            {!drawable && <FlatTable theme={theme} state={state} />}
+            {!drawable && <FlatTable theme={theme} state={state} plainAce={plainAce} />}
           </div>
 
           {actions}

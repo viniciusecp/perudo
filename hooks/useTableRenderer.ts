@@ -14,9 +14,10 @@ const neverChanges = () => () => {};
 
 /**
  * Keeps the 3D table in step with the game: draws it on `canvas`, fitted to
- * `area`, and says when a roll is over, with or without 3D.
+ * `area`, and says when a roll is over, with or without 3D. `plainAce` draws
+ * the 1 in the color of the other numbers.
  */
-export function useTableRenderer(theme: Theme, state: GameState, dispatch: Dispatch<GameAction>) {
+export function useTableRenderer(theme: Theme, state: GameState, dispatch: Dispatch<GameAction>, plainAce = false) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const table = useRef<TableRenderer | null>(null);
@@ -67,8 +68,8 @@ export function useTableRenderer(theme: Theme, state: GameState, dispatch: Dispa
   }, [settled, theme, dispatch]);
 
   useEffect(() => {
-    table.current?.update(state);
-  }, [settled, state, theme]);
+    table.current?.update(state, plainAce);
+  }, [settled, state, theme, plainAce]);
 
   // Without a 3D table to say when the dice land, a timer does.
   const rolledWithout3D = state.phase === "rolling" && !drawable;
