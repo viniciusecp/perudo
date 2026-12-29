@@ -1,4 +1,4 @@
-// Where the rooms are kept and how long things take, from the environment.
+// Where the rooms are kept, from the environment, and how long things take.
 
 import type { ConnectionTimes } from "../protocol.ts";
 
@@ -15,12 +15,11 @@ export interface Config {
 
 type Env = Record<string, string | undefined>;
 
-function milliseconds(env: Env, name: string, byDefault: number): number {
-  const text = env[name];
-  if (!text) return byDefault;
-  const value = Number(text);
-  if (!Number.isInteger(value) || value <= 0) throw new Error(`${name} must be a whole number of milliseconds`);
-  return value;
+/** What the browser tests change: shorter times, and rooms of their own. Only `startNext` in e2e/helpers.ts sets it. */
+export type TestSettings = Partial<Omit<Config, "redisUrl">>;
+
+declare global {
+  var perudoTestSettings: TestSettings | undefined;
 }
 
 export function readConfig(env: Env = process.env): Config {
@@ -28,10 +27,11 @@ export function readConfig(env: Env = process.env): Config {
   if (!env.REDIS_URL && env.VERCEL) throw new Error("REDIS_URL is not set");
   return {
     redisUrl: env.REDIS_URL || "redis://localhost:6379",
-    keyPrefix: env.PERUDO_KEY_PREFIX || "perudo",
-    connectionMs: milliseconds(env, "PERUDO_CONNECTION_MS", 270_000),
-    awayMs: milliseconds(env, "PERUDO_AWAY_MS", 60_000),
-    roomTtlMs: milliseconds(env, "PERUDO_ROOM_TTL_MS", 7_200_000),
+    keyPrefix: "perudo",
+    connectionMs: 270_000,
+    awayMs: 60_000,
+    roomTtlMs: 7_200_000,
+    ...globalThis.perudoTestSettings,
   };
 }
 

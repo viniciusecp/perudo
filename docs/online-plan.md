@@ -242,7 +242,7 @@ Ações: `reorder`, `remove`, `start`, `shake`, `challenge`, `cancelChallenge`, 
 
 Duas dúvidas ao mesmo tempo: vale a primeira, e a outra pessoa recebe a tela já com a dúvida. Ao criar, só grave se o código estiver livre; senão, sorteie outro.
 
-Chaves com prefixo: `perudo:room:{code}` e `perudo:seen:{code}`. O prefixo vem de variável, para os testes não se misturarem com o desenvolvimento.
+Chaves com prefixo: `perudo:room:{code}` e `perudo:seen:{code}`. Os testes usam outro prefixo, para não se misturarem com o desenvolvimento.
 
 ### Conexão ao vivo
 
@@ -284,7 +284,7 @@ Chaves com prefixo: `perudo:room:{code}` e `perudo:seen:{code}`. O prefixo vem d
 - `/api/keep-alive` faz uma escrita simples: o Upstash apaga o banco grátis após cerca de 30 dias sem uso, e `PING` nem conta como comando.
 - `.gitignore` ignora `.env*`: acrescente `!.env.example`.
 - Fora de produção, `REDIS_URL` vale `redis://localhost:6379` quando não definida, então o desenvolvimento não precisa de `.env`.
-- Variáveis em `.env.example`, só nomes e explicação: `REDIS_URL`, prefixo das chaves e os três tempos (troca da conexão, ausência e prazo da sala), que os testes encurtam.
+- Variáveis em `.env.example`, só nomes e explicação: `REDIS_URL` e `CRON_SECRET`. O prefixo das chaves e os três tempos (troca da conexão, ausência e prazo da sala) são fixos em `lib/online/server/config.ts`; os testes os mudam ao iniciar o servidor, sem variável (decidido por ele em 2026-12-29).
 
 ### Limites grátis
 

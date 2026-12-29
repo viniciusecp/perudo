@@ -9,6 +9,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { after, before, describe, test } from "node:test";
 import { promisify } from "node:util";
 import { createClient } from "redis";
+import type { TestSettings } from "../lib/online/server/config.ts";
 import { startNext } from "./helpers.ts";
 
 const REDIS_URL = process.env.REDIS_URL || "redis://localhost:6379";
@@ -37,15 +38,11 @@ const servers: Server[] = [];
 const streams: Stream[] = [];
 const prefix = `e2e-${randomBytes(6).toString("hex")}`;
 
-async function start(env: Record<string, string>): Promise<Server> {
-  const { next, port } = await startNext({
-    REDIS_URL,
-    PERUDO_KEY_PREFIX: prefix,
-    PERUDO_CONNECTION_MS: "60000",
-    PERUDO_AWAY_MS: "60000",
-    PERUDO_ROOM_TTL_MS: "60000",
-    ...env,
-  });
+async function start(settings: TestSettings, redisUrl = REDIS_URL): Promise<Server> {
+  const { next, port } = await startNext(
+    { REDIS_URL: redisUrl },
+    { keyPrefix: prefix, connectionMs: 60_000, awayMs: 60_000, roomTtlMs: 60_000, ...settings },
+  );
   for (const output of [next.stdout, next.stderr]) output!.on("data", (chunk: Buffer) => printed.push(String(chunk)));
   const server = { url: `http://localhost:${port}`, next };
   servers.push(server);
@@ -206,7 +203,7 @@ let b: Server;
 describe("rooms", () => {
   before(async () => {
     await redis.connect().catch(() => assert.fail(`no Redis at ${REDIS_URL}: run "npm run redis"`));
-    [a, b] = await Promise.all([start({ PERUDO_AWAY_MS: "1500" }), start({ PERUDO_AWAY_MS: "1500" })]);
+    [a, b] = await Promise.all([start({ awayMs: 1500 }), start({ awayMs: 1500 })]);
   });
 
   after(async () => {
@@ -408,7 +405,7 @@ describe("rooms", () => {
   });
 
   test("a room is deleted after its time without taps; presence does not renew it", async () => {
-    const c = await start({ PERUDO_AWAY_MS: "800", PERUDO_ROOM_TTL_MS: "6000" });
+    const c = await start({ awayMs: 800, roomTtlMs: 6000 });
     const [ana, bia] = [new Phone(), new Phone()];
     const { code } = await ana.create(c);
     await bia.join(c, code, "Bia");
@@ -443,7 +440,7 @@ describe("rooms", () => {
   });
 
   test("the server ends a connection on time, and lets go of Redis when a phone leaves", async () => {
-    const d = await start({ PERUDO_CONNECTION_MS: "2000" });
+    const d = await start({ connectionMs: 2000 });
     const ana = new Phone();
     const { code } = await ana.create(d);
     const ended = await ana.events(d, code);
@@ -593,8 +590,8 @@ describe("rooms", () => {
       await until("the own Redis", async () => (await docker("exec", name, "redis-cli", "ping").catch(() => "")) === "PONG", 20000);
       // E reaches Redis through a link that can be cut; F reaches it directly.
       const [e, f] = await Promise.all([
-        start({ REDIS_URL: `redis://127.0.0.1:${link.port}` }),
-        start({ REDIS_URL: `redis://127.0.0.1:${port}` }),
+        start({}, `redis://127.0.0.1:${link.port}`),
+        start({}, `redis://127.0.0.1:${port}`),
       ]);
       const [ana, bia] = [new Phone(), new Phone()];
       const { code } = await ana.create(f);

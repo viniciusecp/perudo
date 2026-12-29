@@ -8,6 +8,7 @@ import { connect, type AddressInfo, type Socket } from "node:net";
 import { fileURLToPath } from "node:url";
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
 import type { RoomView } from "../lib/online/protocol.ts";
+import type { TestSettings } from "../lib/online/server/config.ts";
 
 const ROOT = fileURLToPath(new URL("..", import.meta.url));
 
@@ -67,14 +68,9 @@ interface Times {
 export async function startOnlineApp({ connectionMs, awayMs, roomTtlMs = 120_000 }: Times): Promise<OnlineApp> {
   const redisUrl = process.env.REDIS_URL || "redis://localhost:6379";
   await reach(redisUrl);
-  const env = {
-    REDIS_URL: redisUrl,
-    PERUDO_KEY_PREFIX: `e2e-${randomBytes(6).toString("hex")}`, // runs don't see each other's rooms
-    PERUDO_CONNECTION_MS: String(connectionMs),
-    PERUDO_AWAY_MS: String(awayMs),
-    PERUDO_ROOM_TTL_MS: String(roomTtlMs),
-  };
-  return serve(await Promise.all([startNext(env), startNext(env)]));
+  const keyPrefix = `e2e-${randomBytes(6).toString("hex")}`; // runs don't see each other's rooms
+  const start = () => startNext({ REDIS_URL: redisUrl }, { keyPrefix, connectionMs, awayMs, roomTtlMs });
+  return serve(await Promise.all([start(), start()]));
 }
 
 /** Fails early and clearly, instead of every tap failing later. */
@@ -226,8 +222,10 @@ export function launchBrowser({ freezesPages = false } = {}): Promise<Browser> {
   });
 }
 
-export function startNext(env: Record<string, string> = {}): Promise<{ next: ChildProcess; port: number }> {
-  const next = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", "0"], {
+export function startNext(env: Record<string, string> = {}, settings: TestSettings = {}): Promise<{ next: ChildProcess; port: number }> {
+  // Runs in the server's process before Next does.
+  const set = `globalThis.perudoTestSettings = ${JSON.stringify(settings)}`;
+  const next = spawn(process.execPath, ["--import", `data:text/javascript,${encodeURIComponent(set)}`, "node_modules/next/dist/bin/next", "start", "-p", "0"], {
     cwd: ROOT,
     env: { ...process.env, ...env },
   });

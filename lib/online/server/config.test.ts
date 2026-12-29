@@ -25,17 +25,17 @@ test("on Vercel the address of Redis must be set", () => {
   assert.equal(readConfig({ VERCEL: "1", REDIS_URL: "rediss://there" }).redisUrl, "rediss://there");
 });
 
-test("the environment sets the times; an empty value means the default", () => {
-  const config = readConfig({ PERUDO_CONNECTION_MS: "2000", PERUDO_AWAY_MS: "1200", PERUDO_ROOM_TTL_MS: "", PERUDO_KEY_PREFIX: "t" });
-  assert.equal(config.keyPrefix, "t");
-  assert.equal(config.roomTtlMs, 7_200_000);
-  assert.deepEqual(connectionTimes(config), { replaceAfterMs: 2000, pingEveryMs: 300, silenceMs: 800 });
+test("the environment changes only the address of Redis", () => {
+  const config = readConfig({ PERUDO_KEY_PREFIX: "t", PERUDO_CONNECTION_MS: "1", PERUDO_AWAY_MS: "1", PERUDO_ROOM_TTL_MS: "1" });
+  assert.deepEqual(config, readConfig({}));
 });
 
-test("a time that is not a whole number of milliseconds is an error", () => {
-  for (const value of ["abc", "0", "-1", "1.5"]) {
-    assert.throws(() => readConfig({ PERUDO_AWAY_MS: value }), /PERUDO_AWAY_MS/, value);
-  }
+test("the browser tests shorten the times and keep their rooms apart", (t) => {
+  t.after(() => delete globalThis.perudoTestSettings);
+  globalThis.perudoTestSettings = { keyPrefix: "t", connectionMs: 2000, awayMs: 1200 };
+  const config = readConfig({ REDIS_URL: "redis://there" });
+  assert.deepEqual(config, { redisUrl: "redis://there", keyPrefix: "t", connectionMs: 2000, awayMs: 1200, roomTtlMs: 7_200_000 });
+  assert.deepEqual(connectionTimes(config), { replaceAfterMs: 2000, pingEveryMs: 300, silenceMs: 800 });
 });
 
 test("on Vercel only its own daily call keeps the database alive", () => {

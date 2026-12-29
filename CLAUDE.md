@@ -83,7 +83,7 @@ Going from one mode to the other loads the page in full (`lib/loadPage.ts`), so 
 
 **Formats.** When the stored room changes, bump `ROOM_FORMAT` in `room.ts`: open rooms then count as closed. When what the phone keeps about its room changes, bump `ROOM_VERSION` in `savedRoom.ts`.
 
-**Settings.** `.env.example` describes every variable, and `server/config.ts` is the only place that reads them. On Vercel, `REDIS_URL` and `CRON_SECRET` are mandatory. Never log a Redis error in full: it may carry the address, with its password.
+**Settings.** `.env.example` describes every variable, and `server/config.ts` is the only place that reads them. There are only two, `REDIS_URL` and `CRON_SECRET`, both mandatory on Vercel. The times and the key prefix are fixed in that file; only the e2e tests change them, when they start their server (`startNext`). Never log a Redis error in full: it may carry the address, with its password.
 
 ## Generated files
 
